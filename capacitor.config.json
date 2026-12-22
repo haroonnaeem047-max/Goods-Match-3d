@@ -1,0 +1,9 @@
+{
+  "appId": "com.goodsmatch3d.game",
+  "appName": "Goods Match 3D",
+  "webDir": "www",
+  "backgroundColor": "#2b1b6e",
+  "android": {
+    "allowMixedContent": false
+  }
+}

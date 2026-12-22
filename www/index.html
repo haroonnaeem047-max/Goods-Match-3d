@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#2b1b6e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Goods Match 3D</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- In-game HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <button id="btn-pause" class="icon-btn" aria-label="Pause">
+          <svg viewBox="0 0 24 24" width="22" height="22"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="#fff"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="#fff"/></svg>
+        </button>
+        <div class="level-badge">LEVEL <span id="hud-level">1</span></div>
+        <div class="coin-pill"><span class="coin"></span><span id="hud-coins">0</span></div>
+      </div>
+      <div class="hud-stats">
+        <div class="stat">SCORE <b id="hud-score">0</b></div>
+        <div class="stat">LEFT <b id="hud-remaining">0</b></div>
+      </div>
+      <div class="hud-bottom">
+        <button id="btn-hud-restart" class="icon-btn" aria-label="Restart">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" fill="#fff"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Home -->
+    <section id="screen-home" class="screen">
+      <div class="home-top"><div class="coin-pill"><span class="coin"></span><span id="home-coins">0</span></div></div>
+      <div class="logo">
+        <div class="logo-small">GOODS</div>
+        <div class="logo-big">MATCH <span>3D</span></div>
+        <div class="logo-tag">Tap · Match · Clear</div>
+      </div>
+      <div class="home-bottom">
+        <button id="btn-play" class="btn btn-green btn-xl">PLAY<small>Level <span id="home-level">1</span></small></button>
+      </div>
+    </section>
+
+    <!-- Pause -->
+    <section id="screen-pause" class="screen modal hidden">
+      <div class="panel">
+        <h2>Paused</h2>
+        <button id="btn-resume" class="btn btn-green">Resume</button>
+        <button id="btn-pause-restart" class="btn btn-orange">Restart</button>
+        <button id="btn-pause-home" class="btn btn-blue">Home</button>
+      </div>
+    </section>
+
+    <!-- Win -->
+    <section id="screen-win" class="screen modal hidden">
+      <div class="panel">
+        <h2>Level <span id="win-level">1</span> Clear!</h2>
+        <div class="stars"><i class="star">★</i><i class="star big">★</i><i class="star">★</i></div>
+        <div class="result-row"><span>Score</span><b id="win-score">0</b></div>
+        <div class="result-row"><span>Coins</span><b><span class="coin"></span> <span id="win-coins">+0</span></b></div>
+        <button id="btn-next" class="btn btn-green">Next Level</button>
+        <button id="btn-win-home" class="btn btn-blue">Home</button>
+      </div>
+    </section>
+
+    <!-- Lose -->
+    <section id="screen-lose" class="screen modal hidden">
+      <div class="panel">
+        <h2 class="lose">Tray Full!</h2>
+        <p class="sub">Level <span id="lose-level">1</span> · Score <span id="lose-score">0</span></p>
+        <button id="btn-retry" class="btn btn-orange">Try Again</button>
+        <button id="btn-lose-home" class="btn btn-blue">Home</button>
+      </div>
+    </section>
+
+    <div id="loading"><div class="spinner"></div><div>Loading…</div></div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
