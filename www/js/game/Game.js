@@ -415,6 +415,7 @@ export class Game {
   // ---------- Per-frame ----------
 
   update(dt) {
+    this.world.updateTrayLight(this.tray.length, this.engine.time);
     // Tray items glide to their slot and spin gently
     for (let i = 0; i < this.tray.length; i++) {
       const it = this.tray[i];

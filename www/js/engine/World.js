@@ -143,38 +143,108 @@ export function buildWorld(scene, renderer) {
   }
   scene.add(board);
 
-  // ---- Tray ----
+  // ---- Tray (stylish collection shelf) ----
   const tray = new THREE.Group();
-  const trayW = CONFIG.TRAY_SLOTS * CONFIG.SLOT_GAP + 0.5;
-  const trayBase = new THREE.Mesh(new THREE.BoxGeometry(trayW, 0.5, 1.45), outerMat);
-  trayBase.position.set(0, -0.25 + 0.0, CONFIG.TRAY_Z);
-  trayBase.castShadow = true; trayBase.receiveShadow = true;
-  tray.add(trayBase);
-  const insert = new THREE.Mesh(new THREE.BoxGeometry(trayW - 0.3, 0.06, 1.15), new THREE.MeshStandardMaterial({ color: 0x4a2f6e, roughness: 0.6 }));
-  insert.position.set(0, 0.02, CONFIG.TRAY_Z);
-  insert.receiveShadow = true;
-  tray.add(insert);
-  const brass = new THREE.MeshStandardMaterial({ color: 0xffc83d, roughness: 0.25, metalness: 0.9 });
-  const slotGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.05, 32);
-  const slotMat = new THREE.MeshStandardMaterial({ color: 0x7b62c9, roughness: 0.5 });
-  const ringGeo = new THREE.TorusGeometry(0.46, 0.035, 10, 36);
+  const TZ = CONFIG.TRAY_Z, GAP = CONFIG.SLOT_GAP;
+  const innerW = CONFIG.TRAY_SLOTS * GAP + 0.15, innerD = 1.15;
+
+  const rrect = (w, h, r) => {
+    const sh = new THREE.Shape();
+    const x = -w / 2, y = -h / 2;
+    sh.moveTo(x + r, y); sh.lineTo(x + w - r, y); sh.quadraticCurveTo(x + w, y, x + w, y + r);
+    sh.lineTo(x + w, y + h - r); sh.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    sh.lineTo(x + r, y + h); sh.quadraticCurveTo(x, y + h, x, y + h - r);
+    sh.lineTo(x, y + r); sh.quadraticCurveTo(x, y, x + r, y);
+    return sh;
+  };
+  const slab = (shape, depth, bevel) => {
+    const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 12 });
+    g.rotateX(-Math.PI / 2);
+    return g;
+  };
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffc83d, roughness: 0.28, metalness: 0.95 });
+
+  // body (glossy purple)
+  const body = new THREE.Mesh(slab(rrect(innerW + 0.6, innerD + 0.7, 0.5), 0.38, 0.07),
+    new THREE.MeshStandardMaterial({ color: 0x4a2fb0, roughness: 0.32, metalness: 0.15 }));
+  body.position.set(0, -0.45, TZ);
+  body.castShadow = true; body.receiveShadow = true;
+  tray.add(body);
+
+  // gold rim (a frame with a hole)
+  const rimShape = rrect(innerW + 0.45, innerD + 0.5, 0.42);
+  rimShape.holes.push(rrect(innerW, innerD, 0.3));
+  const rim = new THREE.Mesh(slab(rimShape, 0.08, 0.035), gold);
+  rim.position.set(0, 0.0, TZ);
+  rim.castShadow = true; rim.receiveShadow = true;
+  tray.add(rim);
+
+  // recessed floor
+  const floorM = new THREE.Mesh(slab(rrect(innerW, innerD, 0.3), 0.01, 0.01),
+    new THREE.MeshStandardMaterial({ color: 0x2c1a78, roughness: 0.6 }));
+  floorM.position.set(0, 0.0, TZ);
+  floorM.receiveShadow = true;
+  tray.add(floorM);
+
+  // slots: glowing cups with a gold ring
+  const slotTex = canvasTex(128, 128, (g, w, h) => {
+    const gr = g.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
+    gr.addColorStop(0, '#d9ccff'); gr.addColorStop(0.55, '#9a7dff'); gr.addColorStop(1, '#4b2fb0');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  });
+  slotTex.wrapS = slotTex.wrapT = THREE.ClampToEdgeWrapping;
+  const slotMat = new THREE.MeshStandardMaterial({ map: slotTex, roughness: 0.4, emissive: 0x3a2a9a, emissiveIntensity: 0.35 });
+  const slotGeo = new THREE.CircleGeometry(0.43, 40);
+  const shadowRing = new THREE.RingGeometry(0.42, 0.53, 40);
+  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x180c4d, transparent: true, opacity: 0.55 });
+  const ringGeo = new THREE.TorusGeometry(0.455, 0.045, 12, 48);
   for (let i = 0; i < CONFIG.TRAY_SLOTS; i++) {
-    const x = (i - (CONFIG.TRAY_SLOTS - 1) / 2) * CONFIG.SLOT_GAP;
+    const x = (i - (CONFIG.TRAY_SLOTS - 1) / 2) * GAP;
+    const sr = new THREE.Mesh(shadowRing, shadowMat);
+    sr.rotation.x = -Math.PI / 2; sr.position.set(x, 0.045, TZ);
     const s = new THREE.Mesh(slotGeo, slotMat);
-    s.position.set(x, 0.07, CONFIG.TRAY_Z);
+    s.rotation.x = -Math.PI / 2; s.position.set(x, 0.05, TZ);
     s.receiveShadow = true;
-    const r = new THREE.Mesh(ringGeo, brass);
-    r.rotation.x = Math.PI / 2;
-    r.position.set(x, 0.1, CONFIG.TRAY_Z);
-    tray.add(s, r);
+    const r = new THREE.Mesh(ringGeo, gold);
+    r.rotation.x = Math.PI / 2; r.position.set(x, 0.07, TZ);
+    r.castShadow = true;
+    tray.add(sr, s, r);
   }
+
+  // gold studs on the rim
+  const studGeo = new THREE.SphereGeometry(0.065, 12, 10);
+  for (let i = 0; i <= CONFIG.TRAY_SLOTS; i++) {
+    const x = (i - CONFIG.TRAY_SLOTS / 2) * GAP;
+    for (const side of [-1, 1]) {
+      const st = new THREE.Mesh(studGeo, gold);
+      st.position.set(x, 0.13, TZ + side * (innerD / 2 + 0.12));
+      st.castShadow = true;
+      tray.add(st);
+    }
+  }
+
+  // LED strip on the front: teal = safe, yellow/orange/red = tray filling up
+  const ledMat = new THREE.MeshStandardMaterial({ color: 0x1a8f7a, emissive: 0x20e3b2, emissiveIntensity: 0.9, roughness: 0.3 });
+  const led = new THREE.Mesh(new THREE.BoxGeometry(innerW - 0.8, 0.05, 0.07), ledMat);
+  led.position.set(0, 0.035, TZ + (innerD + 0.5) / 2 + 0.065);
+  tray.add(led);
   scene.add(tray);
+
+  const LED = [[0x20e3b2, 0.9], [0x20e3b2, 0.9], [0x20e3b2, 0.9], [0x20e3b2, 0.9], [0x20e3b2, 0.9], [0xffd740, 1.2], [0xff9100, 1.5], [0xff1744, 2.0]];
 
   return {
     board,
     tray,
     slotPosition(i, out = new THREE.Vector3()) {
       return out.set((i - (CONFIG.TRAY_SLOTS - 1) / 2) * CONFIG.SLOT_GAP, 0.62, CONFIG.TRAY_Z);
+    },
+    // LED strip reacts to how full the tray is (call every frame)
+    updateTrayLight(count, time) {
+      const [c, k] = LED[Math.min(count, LED.length - 1)];
+      ledMat.emissive.setHex(c);
+      ledMat.color.setHex(c).multiplyScalar(0.4);
+      const pulse = count >= 6 ? 0.65 + 0.35 * Math.sin(time * (count >= 7 ? 12 : 7)) : 1;
+      ledMat.emissiveIntensity = k * pulse;
     },
     // Change colours for the level's theme (also sets the CSS page background)
     setTheme(level) {
