@@ -19,6 +19,7 @@ goods-match-3d/
 ├── android/                     Capacitor Android project (portrait, signing ready)
 ├── phone-setup/                 helper workflows to copy-paste from a phone
 ├── GUIDE_URDU.md                step by step guide
+└── (www/privacy.html)           privacy policy page (edit your email in it)
 └── www/                         the whole game (this is what Capacitor packages)
     ├── index.html               page + all screens (home, HUD, pause, win, lose)
     ├── css/style.css            all styling

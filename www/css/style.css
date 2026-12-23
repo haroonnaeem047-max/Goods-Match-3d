@@ -21,10 +21,9 @@ body { background: linear-gradient(180deg, #4fc3f7 0%, #7e57c2 55%, #2b1b6e 100%
 .home-top { align-self: flex-end; }
 .logo { text-align: center; margin-top: 2vh; text-shadow: 0 4px 0 rgba(0,0,0,.25); animation: float 3s ease-in-out infinite; }
 .logo-small { font-size: 26px; letter-spacing: 10px; font-weight: 800; color: #fff59d; }
-.logo-big { font-size: 56px; font-weight: 900; line-height: 1; letter-spacing: 2px;
-  background: linear-gradient(180deg, #fff 30%, #ffd54f 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
-  -webkit-text-stroke: 2px rgba(80,30,120,.55); filter: drop-shadow(0 5px 0 rgba(60,20,110,.6)); }
-.logo-big span { background: linear-gradient(180deg, #ff8a80, #ff5252); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.logo-big { font-size: 56px; font-weight: 900; line-height: 1; letter-spacing: 2px; color: #fff;
+  text-shadow: 0 4px 0 #4527a0, 0 7px 0 #2a1470, 0 12px 18px rgba(0,0,0,.4); }
+.logo-big span { color: #ff6e6e; }
 .logo-tag { margin-top: 8px; font-size: 14px; letter-spacing: 3px; opacity: .9; }
 @keyframes float { 50% { transform: translateY(-8px); } }
 .home-bottom { margin-top: auto; width: 100%; display: flex; justify-content: center; }
