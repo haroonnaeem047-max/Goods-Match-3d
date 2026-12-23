@@ -1,4 +1,5 @@
 import * as THREE from '../lib/three.module.js';
+import { buildConveyor } from './Conveyor.js';
 import { CONFIG } from '../config.js';
 
 // Background themes: the look changes every 5 levels.
@@ -111,8 +112,15 @@ export function buildWorld(scene, renderer) {
   const inner = woodTexture('#c98a4b', '80,40,15', 6);
   inner.repeat.set(1, 1);
   const outer = woodTexture('#a85f1f', '60,28,8', 3);
-  const innerMat = new THREE.MeshStandardMaterial({ map: inner, roughness: 0.7 });
-  const outerMat = new THREE.MeshStandardMaterial({ map: outer, roughness: 0.55 });
+  const plate = canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#2b3160'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(255,255,255,0.08)'; g.lineWidth = 3; g.strokeRect(1, 1, w - 2, h - 2);
+    g.fillStyle = 'rgba(255,255,255,0.10)';
+    for (const [x, y] of [[10, 10], [w - 10, 10], [10, h - 10], [w - 10, h - 10]]) { g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
+  });
+  plate.wrapS = plate.wrapT = THREE.RepeatWrapping; plate.repeat.set(4, 5);
+  const innerMat = new THREE.MeshStandardMaterial({ map: plate, roughness: 0.75 });
+  const outerMat = new THREE.MeshStandardMaterial({ color: 0x6c7bc4, roughness: 0.4, metalness: 0.6 });
 
   const bottom = new THREE.Mesh(new THREE.BoxGeometry(W, 0.4, D), innerMat);
   bottom.position.y = -0.2;
@@ -134,13 +142,15 @@ export function buildWorld(scene, renderer) {
   }
   // corner posts
   const postGeo = new THREE.BoxGeometry(rimT * 1.5, rimH + 0.25, rimT * 1.5);
-  const postMat = new THREE.MeshStandardMaterial({ color: 0x8d4f1c, roughness: 0.5 });
+  const postMat = new THREE.MeshStandardMaterial({ color: 0xffc83d, roughness: 0.4, metalness: 0.4 });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const p = new THREE.Mesh(postGeo, postMat);
     p.position.set(sx * (W / 2 + rimT / 2), (rimH + 0.25) / 2 - 0.4, sz * (D / 2 + rimT / 2));
     p.castShadow = true;
     board.add(p);
   }
+  const conveyor = buildConveyor(board);
+  conveyor.update(0);
   scene.add(board);
 
   // ---- Tray (stylish collection shelf) ----
@@ -235,6 +245,7 @@ export function buildWorld(scene, renderer) {
   return {
     board,
     tray,
+    conveyor,
     slotPosition(i, out = new THREE.Vector3()) {
       return out.set((i - (CONFIG.TRAY_SLOTS - 1) / 2) * CONFIG.SLOT_GAP, 0.62, CONFIG.TRAY_Z);
     },

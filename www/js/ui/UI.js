@@ -148,7 +148,7 @@ export class UI {
     grid.innerHTML = '';
     R.DAY_REWARDS.forEach((rw, i) => {
       const d = document.createElement('div');
-      const icon = rw.powerup ? { undo: '↶', shuffle: '🔀', hint: '💡' }[rw.powerup] : '🪙';
+      const icon = rw.powerup ? { undo: '↶', shuffle: '❄️', hint: '💡' }[rw.powerup] : '🪙';
       const amt = rw.coins ? `${rw.coins}` + (rw.powerup ? ` +${rw.n}${icon}` : '') : `x${rw.n}`;
       d.className = 'day' + (i === 6 ? ' big' : '');
       if (s.canClaim && i === s.nextIndex) d.classList.add('today');

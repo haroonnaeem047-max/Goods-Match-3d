@@ -45,7 +45,7 @@ export const WHEEL = [
   { label: '20', reward: { coins: 20 }, weight: 24, color: '#ffb74d' },
   { label: '↶', reward: { powerup: 'undo', n: 1 }, weight: 12, color: '#4fc3f7' },
   { label: '50', reward: { coins: 50 }, weight: 22, color: '#ba68c8' },
-  { label: '🔀', reward: { powerup: 'shuffle', n: 1 }, weight: 12, color: '#81c784' },
+  { label: '❄️', reward: { powerup: 'shuffle', n: 1 }, weight: 12, color: '#81c784' },
   { label: '100', reward: { coins: 100 }, weight: 12, color: '#ff8a65' },
   { label: '💡', reward: { powerup: 'hint', n: 1 }, weight: 12, color: '#fff176' },
   { label: '200', reward: { coins: 200 }, weight: 5, color: '#f06292' },
@@ -106,7 +106,7 @@ export const hasMissionToClaim = () => ensureMissions().some((m) => !m.claimed &
 // ---------- Shop (spend coins) ----------
 export const SHOP = [
   { id: 'undo', icon: '↶', name: 'Undo x3', price: 90, reward: { powerup: 'undo', n: 3 } },
-  { id: 'shuffle', icon: '🔀', name: 'Shuffle x3', price: 90, reward: { powerup: 'shuffle', n: 3 } },
+  { id: 'shuffle', icon: '❄️', name: 'Freeze x3', price: 90, reward: { powerup: 'shuffle', n: 3 } },
   { id: 'hint', icon: '💡', name: 'Hint x3', price: 90, reward: { powerup: 'hint', n: 3 } },
 ];
 
@@ -122,7 +122,7 @@ export function describe(reward) {
   const parts = [];
   if (reward.coins) parts.push(`${reward.coins} coins`);
   if (reward.powerup) {
-    const names = { undo: 'Undo', shuffle: 'Shuffle', hint: 'Hint' };
+    const names = { undo: 'Undo', shuffle: 'Freeze', hint: 'Hint' };
     parts.push(`${reward.n || 1} ${names[reward.powerup]}`);
   }
   return parts.join(' + ');
