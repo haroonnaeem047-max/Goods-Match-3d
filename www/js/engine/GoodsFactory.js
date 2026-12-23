@@ -32,9 +32,10 @@ function apple() {
   const g = new THREE.Group();
   g.add(part(sphere(), mat(0xe53935, 0.3), { s: [0.5, 0.46, 0.5] }));
   g.add(part(sphere(), mat(0xd32f2f, 0.3), { p: [0.1, 0, 0.05], s: [0.42, 0.44, 0.42] }));
-  g.add(part(cyl(), mat(0x6d4c41, 0.8), { p: [0, 0.27, 0], s: [0.03, 0.14, 0.03], r: [0, 0, 0.2] }));
-  g.add(part(sphere(), mat(0x43a047, 0.55), { p: [0.1, 0.33, 0], s: [0.13, 0.025, 0.07], r: [0, 0, 0.35] }));
-  g.rotation.x = 0.5;
+  g.add(part(cyl(), mat(0x6d4c41, 0.8), { p: [0, 0.3, 0], s: [0.04, 0.2, 0.04], r: [0, 0, 0.2] }));
+  g.add(part(sphere(), mat(0x2e9e3a, 0.5), { p: [0.14, 0.4, 0], s: [0.2, 0.035, 0.1], r: [0, 0, 0.4] }));
+  g.add(part(sphere(), mat(0xff8a80, 0.2), { p: [-0.16, 0.12, 0.3], s: [0.07, 0.05, 0.04] }));
+  g.rotation.x = 0.95;
   return g;
 }
 
@@ -227,7 +228,7 @@ export const GOODS = [
   { id: 'lemon', build: lemon },
 ];
 
-const DARK = new THREE.Color(0x1b1440);
+const DARK = new THREE.Color(0x3f3a78);
 
 // Creates a ready-to-use goods object, centered and scaled to a standard size.
 export function createGood(typeIndex) {

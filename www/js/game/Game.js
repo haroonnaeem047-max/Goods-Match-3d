@@ -43,6 +43,7 @@ export class Game {
     this.level = level;
     this.score = 0;
     this.attract = !interactive;
+    this.world.setTheme(level);
     this.history = [];
     this.maxTray = 0;
     const data = generateLevel(level);
@@ -214,7 +215,7 @@ export class Game {
       let blocked = false;
       for (const b of this.boardItems) {
         if (b === a) continue;
-        if (b.y > a.y + 0.25 && Math.hypot(b.x - a.x, b.z - a.z) < 0.78) { blocked = true; break; }
+        if (b.y > a.y + 0.25 && Math.hypot(b.x - a.x, b.z - a.z) < CONFIG.ITEM_RADIUS * 1.55) { blocked = true; break; }
       }
       a.blocked = blocked;
       a.dimTarget = blocked ? 1 : 0;

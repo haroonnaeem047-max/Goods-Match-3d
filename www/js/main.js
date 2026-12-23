@@ -11,7 +11,7 @@ import { UI } from './ui/UI.js';
 function boot() {
   const save = Storage.load();
   const engine = new Engine(document.getElementById('game-canvas'));
-  const world = buildWorld(engine.scene);
+  const world = buildWorld(engine.scene, engine.renderer);
   const particles = new Particles(engine.scene);
   engine.onUpdate((dt) => particles.update(dt));
 

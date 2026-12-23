@@ -5,7 +5,12 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; font-family: var(--font); color: #fff; }
-body { background: linear-gradient(180deg, #4fc3f7 0%, #7e57c2 55%, #2b1b6e 100%); }
+body { --bg1: #56c8ff; --bg2: #7a6be0; --bg3: #2b1b6e; background: linear-gradient(180deg, var(--bg1) 0%, var(--bg2) 55%, var(--bg3) 100%); transition: background .6s; }
+body::before { content: ""; position: fixed; inset: -20%; pointer-events: none; opacity: .55;
+  background-image: radial-gradient(circle at 20% 30%, rgba(255,255,255,.18) 0 60px, transparent 62px), radial-gradient(circle at 75% 20%, rgba(255,255,255,.14) 0 90px, transparent 92px),
+    radial-gradient(circle at 60% 70%, rgba(255,255,255,.12) 0 70px, transparent 72px), radial-gradient(circle at 15% 80%, rgba(255,255,255,.16) 0 50px, transparent 52px), radial-gradient(circle at 90% 60%, rgba(255,255,255,.12) 0 40px, transparent 42px);
+  animation: drift 24s ease-in-out infinite alternate; }
+@keyframes drift { to { transform: translate(4%, 6%) scale(1.08); } }
 #app { position: fixed; inset: 0; }
 #game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
