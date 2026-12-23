@@ -2,8 +2,10 @@ import { CONFIG } from './config.js';
 import { Engine } from './engine/Engine.js';
 import { buildWorld } from './engine/World.js';
 import { Particles } from './engine/Particles.js';
+import { Feedback } from './engine/Feedback.js';
 import { Game } from './game/Game.js';
 import { Storage } from './game/Storage.js';
+import * as R from './game/Rewards.js';
 import { UI } from './ui/UI.js';
 
 function boot() {
@@ -13,21 +15,40 @@ function boot() {
   const particles = new Particles(engine.scene);
   engine.onUpdate((dt) => particles.update(dt));
 
+  // Browsers only allow sound after the first touch
+  window.addEventListener('pointerdown', () => Feedback.unlock(), { once: true });
+
   const ui = new UI();
+  let shopFromGame = false;
 
   const game = new Game(engine, world, particles, {
     onScore: (s) => ui.setScore(s),
     onRemaining: (n) => ui.setRemaining(n),
-    onWin: ({ score }) => {
-      const earned = CONFIG.COINS_PER_LEVEL;
-      Storage.data.coins += earned;
-      Storage.data.level = game.level + 1;
-      Storage.data.highScore = Math.max(Storage.data.highScore, score);
-      Storage.save();
-      ui.setCoins(Storage.data.coins);
-      ui.showWin({ level: game.level, score, earned });
+    onMatch: () => {
+      Storage.data.stats.matches++;
+      R.missionProgress('matches', 1);
     },
-    onLose: ({ score }) => ui.showLose({ level: game.level, score }),
+    onWin: ({ score, stars, level }) => {
+      const d = Storage.data;
+      const earned = CONFIG.COINS_PER_LEVEL + 10 * stars;
+      d.coins += earned;
+      d.level = Math.max(d.level, level + 1);
+      d.highScore = Math.max(d.highScore, score);
+      d.stars[level] = Math.max(d.stars[level] || 0, stars);
+      d.stats.levelsCleared++;
+      R.missionProgress('levels', 1);
+      if (stars === 3) R.missionProgress('stars', 1);
+      Storage.save();
+      ui.setCoins(d.coins);
+      Feedback.play('win');
+      Feedback.vibrate([30, 60, 30, 60, 50]);
+      ui.showWin({ level, score, earned, stars });
+    },
+    onLose: ({ score, level }) => {
+      Feedback.play('lose');
+      Feedback.vibrate(200);
+      ui.showLose({ level, score });
+    },
   });
 
   ui.setCoins(save.coins);
@@ -40,18 +61,48 @@ function boot() {
     game.loadLevel(level, { interactive: true });
   };
 
+  const goHome = () => {
+    ui.hideAllOverlays();
+    game.engine.timeScale = 1;
+    game.loadLevel(Storage.data.level, { interactive: false });
+    ui.showHome(Storage.data.level);
+  };
+
   ui.on({
     play: () => startLevel(Storage.data.level),
+    playLevel: (n) => startLevel(n),
     pause: () => { game.pause(); ui.showPause(); },
     resume: () => { ui.hidePause(); game.resume(); },
     restart: () => { ui.hideAllOverlays(); ui.showHud(); game.restart(); },
-    home: () => {
-      ui.hideAllOverlays();
-      game.engine.timeScale = 1;
-      game.loadLevel(Storage.data.level, { interactive: false });
-      ui.showHome(Storage.data.level);
+    home: goHome,
+    next: () => startLevel(game.level + 1),
+    powerup: (kind) => {
+      if (game.state !== 'playing') return;
+      if (Storage.data.powerups[kind] <= 0) {
+        // out of stock: open the shop (game pauses meanwhile)
+        shopFromGame = true;
+        game.pause();
+        ui.openShop();
+        return;
+      }
+      const ok = kind === 'undo' ? game.undo() : kind === 'shuffle' ? game.shuffle() : game.hint();
+      if (ok) {
+        Storage.data.powerups[kind]--;
+        Storage.save();
+        ui.setPowerups();
+        Feedback.play('powerup');
+      } else {
+        Feedback.play('error');
+        ui.toast(kind === 'undo' ? 'Nothing to undo' : 'Not available now');
+      }
     },
-    next: () => startLevel(Storage.data.level),
+    modalClosed: (name) => {
+      if (name === 'shop' && shopFromGame) {
+        shopFromGame = false;
+        ui.setPowerups();
+        game.resume();
+      }
+    },
   });
 
   // Home screen background: a decorative, non-interactive pile
@@ -59,8 +110,11 @@ function boot() {
   engine.start();
   ui.hideLoading();
 
+  // Show the daily reward automatically when it is waiting
+  if (R.dailyStatus().canClaim) setTimeout(() => ui.openDaily(), 700);
+
   // Handy for debugging on desktop: open the console and type  gm3d.game
-  window.gm3d = { engine, game, Storage };
+  window.gm3d = { engine, game, Storage, ui, R };
 }
 
 boot();

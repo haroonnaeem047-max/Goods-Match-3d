@@ -42,7 +42,14 @@ goods-match-3d/
         └── ui/UI.js             menus and HUD
 ```
 
-## How to play (Phase 1)
+## Features
+
+- Power-ups: Undo, Shuffle, Hint (buy with coins in the Shop)
+- Daily login reward (7-day cycle), free daily Lucky Spin, 3 daily missions
+- 1-3 star rating per level, level select, sound effects, vibration, settings
+- Progress, coins, stars, power-ups and daily status are saved on the phone
+
+## How to play
 
 Tap goods that are not covered by other goods (covered ones are dark). They fly into the 7-slot tray. Three identical goods in the tray vanish and score 100. Clear the whole board to win. If the tray fills up without a match, you lose.
 

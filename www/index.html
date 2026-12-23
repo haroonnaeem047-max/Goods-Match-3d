@@ -29,19 +29,37 @@
         <button id="btn-hud-restart" class="icon-btn" aria-label="Restart">
           <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" fill="#fff"/></svg>
         </button>
+        <div class="powerbar">
+          <button id="pu-undo" class="pu"><span class="pu-ico">↶</span><span class="pu-name">Undo</span><b class="pu-n" id="pu-undo-n">0</b></button>
+          <button id="pu-shuffle" class="pu"><span class="pu-ico">🔀</span><span class="pu-name">Shuffle</span><b class="pu-n" id="pu-shuffle-n">0</b></button>
+          <button id="pu-hint" class="pu"><span class="pu-ico">💡</span><span class="pu-name">Hint</span><b class="pu-n" id="pu-hint-n">0</b></button>
+        </div>
+        <div class="bottom-spacer"></div>
       </div>
     </div>
 
     <!-- Home -->
     <section id="screen-home" class="screen">
-      <div class="home-top"><div class="coin-pill"><span class="coin"></span><span id="home-coins">0</span></div></div>
+      <div class="home-top">
+        <button id="btn-open-settings" class="icon-btn" aria-label="Settings">⚙️</button>
+        <div class="coin-pill"><span class="coin"></span><span id="home-coins">0</span></div>
+      </div>
       <div class="logo">
         <div class="logo-small">GOODS</div>
         <div class="logo-big">MATCH <span>3D</span></div>
         <div class="logo-tag">Tap · Match · Clear</div>
       </div>
+      <div class="side side-left">
+        <button id="btn-open-daily" class="tile"><span class="tile-ico">🎁</span><span class="tile-name">Daily</span><i class="dot" id="dot-daily"></i></button>
+        <button id="btn-open-spin" class="tile"><span class="tile-ico">🎡</span><span class="tile-name">Spin</span><i class="dot" id="dot-spin"></i></button>
+      </div>
+      <div class="side side-right">
+        <button id="btn-open-missions" class="tile"><span class="tile-ico">📋</span><span class="tile-name">Missions</span><i class="dot" id="dot-missions"></i></button>
+        <button id="btn-open-shop" class="tile"><span class="tile-ico">🛒</span><span class="tile-name">Shop</span></button>
+      </div>
       <div class="home-bottom">
         <button id="btn-play" class="btn btn-green btn-xl">PLAY<small>Level <span id="home-level">1</span></small></button>
+        <button id="btn-open-levels" class="btn btn-blue btn-small">Select Level</button>
       </div>
     </section>
 
@@ -77,6 +95,71 @@
       </div>
     </section>
 
+    <!-- Daily reward -->
+    <section id="screen-daily" class="screen modal hidden">
+      <div class="panel wide">
+        <button class="close-x" data-close="daily" aria-label="Close">✕</button>
+        <h2>Daily Reward</h2>
+        <p class="sub">Come back every day for bigger prizes!</p>
+        <div id="daily-grid" class="daily-grid"></div>
+        <button id="btn-daily-claim" class="btn btn-green">Claim</button>
+      </div>
+    </section>
+
+    <!-- Spin wheel -->
+    <section id="screen-spin" class="screen modal hidden">
+      <div class="panel wide">
+        <button class="close-x" data-close="spin" aria-label="Close">✕</button>
+        <h2>Lucky Spin</h2>
+        <div class="wheel-wrap">
+          <div class="wheel-pointer"></div>
+          <canvas id="wheel" width="560" height="560"></canvas>
+        </div>
+        <p class="sub" id="spin-result">1 free spin every day!</p>
+        <button id="btn-spin" class="btn btn-green">SPIN</button>
+      </div>
+    </section>
+
+    <!-- Missions -->
+    <section id="screen-missions" class="screen modal hidden">
+      <div class="panel wide">
+        <button class="close-x" data-close="missions" aria-label="Close">✕</button>
+        <h2>Daily Missions</h2>
+        <div id="missions-list" class="list"></div>
+      </div>
+    </section>
+
+    <!-- Shop -->
+    <section id="screen-shop" class="screen modal hidden">
+      <div class="panel wide">
+        <button class="close-x" data-close="shop" aria-label="Close">✕</button>
+        <h2>Shop</h2>
+        <div class="coin-pill shop-coins"><span class="coin"></span><span id="shop-coins">0</span></div>
+        <div id="shop-list" class="list"></div>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section id="screen-settings" class="screen modal hidden">
+      <div class="panel wide">
+        <button class="close-x" data-close="settings" aria-label="Close">✕</button>
+        <h2>Settings</h2>
+        <div class="setting-row"><span>🔊 Sound</span><button id="tg-sound" class="toggle on">ON</button></div>
+        <div class="setting-row"><span>📳 Vibration</span><button id="tg-vibration" class="toggle on">ON</button></div>
+        <p class="sub small">Goods Match 3D · v1.0</p>
+      </div>
+    </section>
+
+    <!-- Level select -->
+    <section id="screen-levels" class="screen modal hidden">
+      <div class="panel wide">
+        <button class="close-x" data-close="levels" aria-label="Close">✕</button>
+        <h2>Select Level</h2>
+        <div id="levels-grid" class="levels-grid"></div>
+      </div>
+    </section>
+
+    <div id="toast"></div>
     <div id="loading"><div class="spinner"></div><div>Loading…</div></div>
   </div>
 

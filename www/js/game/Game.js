@@ -3,6 +3,7 @@ import { CONFIG } from '../config.js';
 import { createGood, setDim, disposeGood } from '../engine/GoodsFactory.js';
 import { generateLevel } from './LevelGenerator.js';
 import { tween, ease, clearTweens } from '../engine/Tween.js';
+import { Feedback } from '../engine/Feedback.js';
 
 const TMP = new THREE.Vector3();
 
@@ -28,6 +29,8 @@ export class Game {
     this.tray = [];
     this.busy = 0; // running match animations
     this.attract = false; // decorative (home screen) mode
+    this.history = []; // goods picked, newest last (for Undo)
+    this.maxTray = 0; // fullest the tray got this level (for stars)
 
     engine.onUpdate((dt) => this.update(dt));
     this._bindInput(engine.canvas);
@@ -40,6 +43,8 @@ export class Game {
     this.level = level;
     this.score = 0;
     this.attract = !interactive;
+    this.history = [];
+    this.maxTray = 0;
     const data = generateLevel(level);
 
     for (const d of data.items) {
@@ -53,8 +58,9 @@ export class Game {
         dim: 0,
         dimTarget: 0,
         baseScale: root.userData.baseScale,
-        x: d.x, y: d.y, z: d.z,
+        x: d.x, y: d.y, z: d.z, yaw: d.yaw,
         shaking: false,
+        hintUntil: 0,
       };
       root.userData.item = item;
       root.position.set(d.x, d.y + 6 + Math.random() * 2, d.z);
@@ -140,6 +146,7 @@ export class Game {
     const item = obj && obj.userData.item;
     if (!item || item.state !== 'board') return;
     if (item.blocked) {
+      Feedback.play('error');
       this.shake(item);
       return;
     }
@@ -158,6 +165,9 @@ export class Game {
       if (this.tray[i].type === item.type) { at = i + 1; break; }
     }
     this.tray.splice(at, 0, item);
+    this.history.push(item);
+    item.hintUntil = 0;
+    this.maxTray = Math.max(this.maxTray, this.tray.length);
     this.updateBlocked();
     this._emitRemaining();
 
@@ -181,7 +191,8 @@ export class Game {
         this._afterLand();
       },
     });
-    if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* ignore */ } }
+    Feedback.vibrate(8);
+    Feedback.play('pick');
   }
 
   shake(item) {
@@ -234,6 +245,8 @@ export class Game {
     this.busy++;
     for (const it of items) {
       this.tray.splice(this.tray.indexOf(it), 1);
+      const hi = this.history.indexOf(it);
+      if (hi >= 0) this.history.splice(hi, 1);
       it.state = 'dying';
     }
     const center = new THREE.Vector3();
@@ -262,7 +275,9 @@ export class Game {
         this.busy--;
         this.score += CONFIG.POINTS_PER_MATCH;
         if (this.events.onScore) this.events.onScore(this.score);
-        if (navigator.vibrate) { try { navigator.vibrate([15, 30, 25]); } catch (_) { /* ignore */ } }
+        Feedback.vibrate([15, 30, 25]);
+        Feedback.play('match');
+        if (this.events.onMatch) this.events.onMatch();
         this._evaluate();
       },
     });
@@ -289,7 +304,11 @@ export class Game {
         ),
       });
     }
-    tween({ duration: 0.01, delay: 0.9, onComplete: () => this.events.onWin && this.events.onWin({ score: this.score, level: this.level }) });
+    tween({ duration: 0.01, delay: 0.9, onComplete: () => this.events.onWin && this.events.onWin({ score: this.score, level: this.level, stars: this.stars() }) });
+  }
+
+  stars() {
+    return this.maxTray <= 5 ? 3 : this.maxTray === 6 ? 2 : 1;
   }
 
   _lose() {
@@ -304,6 +323,92 @@ export class Game {
 
   _emitRemaining() {
     if (this.events.onRemaining) this.events.onRemaining(this.boardItems.length + this.tray.length);
+  }
+
+  // ---------- Power-ups (return true if they did something) ----------
+
+  // Put the most recent goods back on the board
+  undo() {
+    if (this.state !== 'playing') return false;
+    let item = null;
+    for (let i = this.history.length - 1; i >= 0; i--) {
+      const it = this.history[i];
+      if (it.state === 'tray') { item = it; this.history.splice(i, 1); break; }
+      if (it.state === 'flying') return false;
+    }
+    if (!item) return false;
+    this.tray.splice(this.tray.indexOf(item), 1);
+    item.state = 'returning';
+    this.busy++;
+    const root = item.root;
+    const from = root.position.clone();
+    const qFrom = root.quaternion.clone();
+    const qTo = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, item.yaw, 0));
+    const s0 = root.scale.x;
+    tween({
+      duration: 0.5, easing: ease.inOutCubic,
+      onUpdate: (e) => {
+        root.position.set(from.x + (item.x - from.x) * e, from.y + (item.y - from.y) * e + Math.sin(e * Math.PI) * 2, from.z + (item.z - from.z) * e);
+        root.quaternion.slerpQuaternions(qFrom, qTo, e);
+        root.scale.setScalar(s0 + (item.baseScale - s0) * e);
+      },
+      onComplete: () => {
+        this.trayGroup.remove(root);
+        this.boardGroup.add(root);
+        item.state = 'board';
+        this.boardItems.push(item);
+        this.busy--;
+        this.updateBlocked(true);
+        this._emitRemaining();
+      },
+    });
+    return true;
+  }
+
+  // Swap the places of all goods left on the board
+  shuffle() {
+    if (this.state !== 'playing') return false;
+    const items = this.boardItems.filter((i) => i.state === 'board');
+    if (items.length < 2) return false;
+    const slots = items.map((i) => ({ x: i.x, y: i.y, z: i.z, yaw: i.yaw }));
+    for (let i = slots.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [slots[i], slots[j]] = [slots[j], slots[i]];
+    }
+    items.forEach((it, k) => {
+      const s = slots[k];
+      const from = it.root.position.clone();
+      const yawFrom = it.root.rotation.y;
+      it.x = s.x; it.y = s.y; it.z = s.z; it.yaw = s.yaw;
+      tween({
+        duration: 0.6, easing: ease.inOutCubic,
+        onUpdate: (e) => {
+          it.root.position.set(from.x + (s.x - from.x) * e, from.y + (s.y - from.y) * e + Math.sin(e * Math.PI) * 1.5, from.z + (s.z - from.z) * e);
+          it.root.rotation.y = yawFrom + (s.yaw - yawFrom) * e;
+        },
+      });
+    });
+    this.history = []; // old positions no longer valid for undo
+    this.updateBlocked();
+    return true;
+  }
+
+  // Make the goods that would help most pulse for a moment
+  hint() {
+    if (this.state !== 'playing') return false;
+    const free = this.boardItems.filter((i) => i.state === 'board' && !i.blocked);
+    if (!free.length) return false;
+    const inTray = {};
+    for (const t of this.tray) inTray[t.type] = (inTray[t.type] || 0) + 1;
+    const freeCount = {};
+    for (const f of free) freeCount[f.type] = (freeCount[f.type] || 0) + 1;
+    const score = (i) => (inTray[i.type] || 0) * 10 + freeCount[i.type];
+    free.sort((a, b) => score(b) - score(a));
+    const type = free[0].type;
+    const need = Math.max(1, 3 - (inTray[type] || 0));
+    const until = this.engine.time + 3;
+    free.filter((i) => i.type === type).slice(0, need).forEach((i) => { i.hintUntil = until; });
+    return true;
   }
 
   // ---------- Per-frame ----------
@@ -325,6 +430,14 @@ export class Game {
         setDim(it.root, it.dim);
       }
       if (this.attract) it.root.rotation.y += dt * 0.4;
+      if (it.hintUntil) {
+        if (this.engine.time < it.hintUntil) {
+          it.root.scale.setScalar(it.baseScale * (1.12 + 0.1 * Math.sin(this.engine.time * 12)));
+        } else {
+          it.hintUntil = 0;
+          it.root.scale.setScalar(it.baseScale);
+        }
+      }
     }
   }
 }
