@@ -276,6 +276,23 @@ export class Game {
     tween({ duration: 0.01, delay: 0.8, onComplete: () => this.events.onLose && this.events.onLose({ score: this.score, level: this.level }) });
   }
 
+  // A good completed a whole lap: everything on the belt rolls away, level failed
+  _missLose() {
+    this.state = 'lost';
+    Feedback.play('error');
+    Feedback.vibrate([40, 40, 40]);
+    for (const it of this.beltItems) {
+      const sc0 = it.root.scale.x;
+      it.state = 'leaving';
+      tween({
+        duration: 0.6, easing: ease.inCubic || ease.inOutCubic,
+        onUpdate: (e) => { it.root.scale.setScalar(Math.max(0.001, sc0 * (1 - e))); it.root.position.y += 0.04; },
+        onComplete: () => this.particles.burst(it.root.position.clone(), { count: 10, speed: 3, life: 0.6 }),
+      });
+    }
+    tween({ duration: 0.01, delay: 1, onComplete: () => this.events.onLose && this.events.onLose({ score: this.score, level: this.level }) });
+  }
+
   _emitRemaining() {
     if (this.events.onRemaining) this.events.onRemaining(this.queue.length + this.beltItems.length + this.tray.length);
   }
@@ -334,7 +351,7 @@ export class Game {
     if (!this.queue.length) return;
     let minS = Infinity, maxS = -Infinity;
     for (const it of this.beltItems) { minS = Math.min(minS, it.s); maxS = Math.max(maxS, it.s); }
-    if (this.beltItems.length && (minS < SPACING || PERIM - maxS < SPACING)) return;
+    if (this.beltItems.length && minS < SPACING) return;
     const type = this.queue.shift();
     const root = createGood(type);
     const item = {
@@ -358,7 +375,9 @@ export class Game {
       const adv = this.beltV * dt;
       this.beltOffset += adv;
       this.world.conveyor.update(this.beltOffset);
-      for (const it of this.beltItems) it.s = (it.s + adv) % PERIM;
+      for (const it of this.beltItems) it.s += adv;
+      // A good that makes a full lap without being picked is lost: level failed
+      if (this.state === 'playing' && this.beltItems.some((it) => it.state === 'belt' && it.s >= PERIM)) this._missLose();
       this._trySpawn();
     }
     for (const it of this.beltItems) {
@@ -370,6 +389,7 @@ export class Game {
       it.root.position.set(P2.x, BELT_Y + (1 - e) * (1 - e) * 1.6, P2.z);
       it.root.rotation.y = it.yaw + this.engine.time * 0.7;
       let sc = it.baseScale * e;
+      if (it.s > PERIM - 4 && this.state === 'playing') sc *= 1 + 0.1 * Math.sin(this.engine.time * 16);
       if (it.hintUntil) {
         if (this.engine.time < it.hintUntil) sc *= 1.12 + 0.1 * Math.sin(this.engine.time * 12);
         else it.hintUntil = 0;

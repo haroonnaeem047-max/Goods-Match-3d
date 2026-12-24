@@ -31,8 +31,8 @@ export function difficulty(level) {
 
 // Returns { level, sequence: [type...], speed }
 // Goods arrive on the conveyor belt in the order of `sequence`. They come in
-// small "waves" (a few triples each), so a player who clears one wave at a time
-// can always finish the level: every level is solvable.
+// small "waves" (a few triples each), so picking every good as it arrives always
+// works (the tray never needs more than 6 slots): every level is solvable.
 export function generateLevel(level) {
   const rng = mulberry32(level * 7919 + 13);
   const { typeCount, triples } = difficulty(level);
@@ -46,13 +46,13 @@ export function generateLevel(level) {
     if (!bag.length) bag = shuffle(typeIds.slice(), rng);
     list.push(bag.pop());
   }
-  const wave = level < 3 ? 2 : level < 12 ? 3 : 4;
+  const wave = level < 3 ? 2 : 3; // at most 3 types per wave: picking everything as it comes never overfills the tray
   const sequence = [];
   for (let i = 0; i < list.length; i += wave) {
     const part = [];
     for (const type of list.slice(i, i + wave)) part.push(type, type, type);
     sequence.push(...shuffle(part, rng));
   }
-  const speed = Math.min(2.3, 1.05 + 0.045 * (level - 1));
+  const speed = Math.min(3.8, 2.1 + 0.06 * (level - 1));
   return { level, sequence, speed };
 }
