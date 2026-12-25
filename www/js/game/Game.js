@@ -2,6 +2,7 @@ import * as THREE from '../lib/three.module.js';
 import { CONFIG } from '../config.js';
 import { createGood, disposeGood } from '../engine/GoodsFactory.js';
 import { generateLevel } from './LevelGenerator.js';
+import { availableGoods } from './Packs.js';
 import { tween, ease, clearTweens } from '../engine/Tween.js';
 import { Feedback } from '../engine/Feedback.js';
 import { LANES, pathAt } from '../engine/Conveyor.js';
@@ -58,7 +59,7 @@ export class Game {
     this.world.setTheme(level);
     this.history = [];
     this.maxTray = 0;
-    const data = generateLevel(level);
+    const data = generateLevel(level, availableGoods());
     this.queue = data.sequence.slice();
     this.speed = data.speed;
     this.interval = data.interval;

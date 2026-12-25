@@ -1,10 +1,12 @@
 import { Storage } from '../game/Storage.js';
 import * as R from '../game/Rewards.js';
 import { Feedback } from '../engine/Feedback.js';
+import * as Packs from '../game/Packs.js';
+import { GOODS } from '../engine/GoodsFactory.js';
 
 // Handles every on-screen menu / HUD element (plain HTML on top of the 3D canvas).
 const $ = (id) => document.getElementById(id);
-const MODALS = ['pause', 'win', 'lose', 'daily', 'spin', 'missions', 'shop', 'settings', 'levels'];
+const MODALS = ['pause', 'win', 'lose', 'daily', 'spin', 'missions', 'shop', 'packs', 'settings', 'levels'];
 
 export class UI {
   constructor() {
@@ -40,6 +42,7 @@ export class UI {
     $('btn-open-daily').addEventListener('click', () => { Feedback.play('click'); this.openDaily(); });
     $('btn-open-spin').addEventListener('click', () => { Feedback.play('click'); this.openSpin(); });
     $('btn-open-missions').addEventListener('click', () => { Feedback.play('click'); this.openMissions(); });
+    $('btn-open-packs').addEventListener('click', () => { Feedback.play('click'); this.openPacks(); });
     $('btn-open-shop').addEventListener('click', () => { Feedback.play('click'); this.openShop(); });
     $('btn-open-settings').addEventListener('click', () => { Feedback.play('click'); this.openSettings(); });
     $('btn-open-levels').addEventListener('click', () => { Feedback.play('click'); this.openLevels(); });
@@ -240,7 +243,7 @@ export class UI {
       row.className = 'row';
       const done = m.progress >= m.target;
       row.innerHTML = `<div class="grow">${m.text}<small>${m.progress}/${m.target} · Reward: ${R.describe(m.reward)}</small>
-        <div class="bar"><i style="width:${Math.round((m.progress / m.target) * 100)}%"></i></div></div>`;
+        <div class="bar"><i style="width:${p.free || st.unlocked ? 100 : Math.round(((st.days * Packs.ADS_PER_DAY + (st.adsToday >= Packs.ADS_PER_DAY ? 0 : st.adsToday)) / (Packs.DAYS_NEEDED * Packs.ADS_PER_DAY)) * 100)}%"></i></div></div>`;
       const b = document.createElement('button');
       b.className = 'mini';
       b.textContent = m.claimed ? 'Done' : 'Claim';
@@ -283,6 +286,43 @@ export class UI {
       list.appendChild(row);
     });
     this._show('shop');
+  }
+
+  // ---------- Goods packs ----------
+  openPacks() {
+    const list = $('packs-list');
+    list.innerHTML = '';
+    for (const p of Packs.PACKS) {
+      const st = Packs.status(p.id);
+      const names = p.goods.map((i) => GOODS[i].id).join(', ');
+      const row = document.createElement('div');
+      row.className = 'row pack';
+      let info;
+      if (p.free) info = 'Free · always unlocked';
+      else if (st.unlocked) info = 'Unlocked ✓';
+      else info = `Day ${st.days}/${Packs.DAYS_NEEDED} · today ${st.adsToday}/${Packs.ADS_PER_DAY} ads`;
+      row.innerHTML = `<span style="font-size:32px">${p.icon}</span><div class="grow">${p.name} <small>${p.goods.length} goods</small><small class="names">${names}</small><div class="bar"><i style="width:${p.free || st.unlocked ? 100 : Math.round(((st.days * Packs.ADS_PER_DAY + st.adsToday * (st.canWatch || st.adsToday >= Packs.ADS_PER_DAY ? 1 : 0)) / (Packs.DAYS_NEEDED * Packs.ADS_PER_DAY)) * 100)}%"></i></div><small>${info}</small></div>`;
+      if (!p.free && !st.unlocked) {
+        const b = document.createElement('button');
+        b.className = 'mini';
+        if (st.canWatch) b.textContent = `▶ Ad ${st.adsToday + 1}/${Packs.ADS_PER_DAY}`;
+        else { b.textContent = 'Tomorrow'; b.disabled = true; }
+        b.addEventListener('click', async () => {
+          b.disabled = true;
+          const r = await Packs.watchAd(p.id);
+          if (r.ok) {
+            Feedback.play('powerup');
+            if (r.unlocked) this.toast(p.name + ' unlocked! 🎉');
+            else if (r.dayDone) this.toast('Day ' + r.st.days + '/' + Packs.DAYS_NEEDED + ' done! Come back tomorrow');
+            else this.toast('Ad ' + r.st.adsToday + '/' + Packs.ADS_PER_DAY + ' done');
+          }
+          this.openPacks();
+        });
+        row.appendChild(b);
+      }
+      list.appendChild(row);
+    }
+    this._show('packs');
   }
 
   // ---------- Settings ----------

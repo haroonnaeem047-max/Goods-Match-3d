@@ -52,6 +52,7 @@
       <div class="side side-left">
         <button id="btn-open-daily" class="tile"><span class="tile-ico">🎁</span><span class="tile-name">Daily</span><i class="dot" id="dot-daily"></i></button>
         <button id="btn-open-spin" class="tile"><span class="tile-ico">🎡</span><span class="tile-name">Spin</span><i class="dot" id="dot-spin"></i></button>
+        <button id="btn-open-packs" class="tile"><span class="tile-ico">🧺</span><span class="tile-name">Packs</span><i class="dot" id="dot-packs"></i></button>
       </div>
       <div class="side side-right">
         <button id="btn-open-missions" class="tile"><span class="tile-ico">📋</span><span class="tile-name">Missions</span><i class="dot" id="dot-missions"></i></button>
@@ -136,6 +137,16 @@
         <h2>Shop</h2>
         <div class="coin-pill shop-coins"><span class="coin"></span><span id="shop-coins">0</span></div>
         <div id="shop-list" class="list"></div>
+      </div>
+    </section>
+
+    <!-- Goods packs -->
+    <section id="screen-packs" class="screen modal hidden">
+      <div class="panel wide">
+        <button class="close-x" data-close="packs" aria-label="Close">✕</button>
+        <h2>Goods Packs</h2>
+        <p class="sub">Watch 3 ads a day for 7 days to unlock a pack</p>
+        <div id="packs-list" class="list"></div>
       </div>
     </section>
 

@@ -44,12 +44,23 @@ export function difficulty(level) {
 // Goods arrive on the conveyor belt in waves of a few triples. Picking every
 // good as it arrives always works (a wave never needs more tray slots than
 // the tray has), so every level is solvable.
-export function generateLevel(level) {
+export function generateLevel(level, available = null) {
   const rng = mulberry32(level * 7919 + 13);
   const setup = levelSetup(level);
-  const { typeCount, triples } = difficulty(level);
   const ORDER = [12, 8, 5, 6, 14, 7, 10, 9, 4, 1, 13, 3, 11, 2, 0];
-  const pool = shuffle(ORDER.slice(0, 8), rng).concat(shuffle(ORDER.slice(8), rng));
+  const have = available && available.length ? available : ORDER;
+  const { typeCount: want, triples } = difficulty(level);
+  const typeCount = Math.min(want, have.length);
+  // easy, clearly different goods first; goods from bought packs are mixed in early
+  const base = ORDER.filter((i) => have.includes(i));
+  const extras = shuffle(have.filter((i) => !ORDER.includes(i)), rng);
+  const head = shuffle(base.slice(0, 3), rng);
+  const rest = shuffle(base.slice(3), rng);
+  const pool = head.slice();
+  while (rest.length || extras.length) {
+    if (extras.length) pool.push(extras.pop());
+    if (rest.length) pool.push(rest.pop());
+  }
   const typeIds = pool.slice(0, typeCount);
 
   let bag = [];

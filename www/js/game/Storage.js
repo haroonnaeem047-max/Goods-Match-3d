@@ -12,6 +12,7 @@ const defaults = () => ({
   missions: { date: '', list: [] },
   settings: { sound: true, vibration: true },
   stats: { matches: 0, levelsCleared: 0 },
+  packs: { unlocked: [], progress: {} },
 });
 
 function merge(base, src) {
