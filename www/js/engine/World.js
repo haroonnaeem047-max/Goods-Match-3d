@@ -155,8 +155,12 @@ export function buildWorld(scene, renderer) {
 
   // ---- Tray (stylish collection shelf) ----
   const tray = new THREE.Group();
-  const TZ = CONFIG.TRAY_Z, GAP = CONFIG.SLOT_GAP;
-  const innerW = CONFIG.TRAY_SLOTS * GAP + 0.15, innerD = 1.15;
+  const TZ = CONFIG.TRAY_Z;
+  const TOTAL = CONFIG.TRAY_SLOTS * CONFIG.SLOT_GAP;
+  let N = CONFIG.TRAY_SLOTS, GAP = CONFIG.SLOT_GAP;
+  const innerW = TOTAL + 0.15, innerD = 1.15;
+  const slotsGroup = new THREE.Group();
+  tray.add(slotsGroup);
 
   const rrect = (w, h, r) => {
     const sh = new THREE.Shape();
@@ -208,30 +212,34 @@ export function buildWorld(scene, renderer) {
   const shadowRing = new THREE.RingGeometry(0.42, 0.53, 40);
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x180c4d, transparent: true, opacity: 0.55 });
   const ringGeo = new THREE.TorusGeometry(0.455, 0.045, 12, 48);
-  for (let i = 0; i < CONFIG.TRAY_SLOTS; i++) {
-    const x = (i - (CONFIG.TRAY_SLOTS - 1) / 2) * GAP;
-    const sr = new THREE.Mesh(shadowRing, shadowMat);
-    sr.rotation.x = -Math.PI / 2; sr.position.set(x, 0.045, TZ);
-    const s = new THREE.Mesh(slotGeo, slotMat);
-    s.rotation.x = -Math.PI / 2; s.position.set(x, 0.05, TZ);
-    s.receiveShadow = true;
-    const r = new THREE.Mesh(ringGeo, gold);
-    r.rotation.x = Math.PI / 2; r.position.set(x, 0.07, TZ);
-    r.castShadow = true;
-    tray.add(sr, s, r);
-  }
-
-  // gold studs on the rim
-  const studGeo = new THREE.SphereGeometry(0.065, 12, 10);
-  for (let i = 0; i <= CONFIG.TRAY_SLOTS; i++) {
-    const x = (i - CONFIG.TRAY_SLOTS / 2) * GAP;
-    for (const side of [-1, 1]) {
-      const st = new THREE.Mesh(studGeo, gold);
-      st.position.set(x, 0.13, TZ + side * (innerD / 2 + 0.12));
-      st.castShadow = true;
-      tray.add(st);
+  const fillSlots = (n) => {
+    N = n; GAP = TOTAL / n;
+    const k = GAP / CONFIG.SLOT_GAP;
+    for (const c of [...slotsGroup.children]) slotsGroup.remove(c);
+    for (let i = 0; i < n; i++) {
+      const x = (i - (n - 1) / 2) * GAP;
+      const sr = new THREE.Mesh(shadowRing, shadowMat);
+      sr.rotation.x = -Math.PI / 2; sr.position.set(x, 0.045, TZ); sr.scale.setScalar(k);
+      const s = new THREE.Mesh(slotGeo, slotMat);
+      s.rotation.x = -Math.PI / 2; s.position.set(x, 0.05, TZ); s.scale.setScalar(k);
+      s.receiveShadow = true;
+      const r = new THREE.Mesh(ringGeo, gold);
+      r.rotation.x = Math.PI / 2; r.position.set(x, 0.07, TZ); r.scale.setScalar(k);
+      r.castShadow = true;
+      slotsGroup.add(sr, s, r);
     }
-  }
+    for (let i = 0; i <= n; i++) {
+      const x = (i - n / 2) * GAP;
+      for (const side of [-1, 1]) {
+        const st = new THREE.Mesh(studGeo, gold);
+        st.position.set(x, 0.13, TZ + side * (innerD / 2 + 0.12));
+        st.castShadow = true;
+        slotsGroup.add(st);
+      }
+    }
+  };
+  const studGeo = new THREE.SphereGeometry(0.065, 12, 10);
+  fillSlots(N);
 
   // LED strip on the front: teal = safe, yellow/orange/red = tray filling up
   const ledMat = new THREE.MeshStandardMaterial({ color: 0x1a8f7a, emissive: 0x20e3b2, emissiveIntensity: 0.9, roughness: 0.3 });
@@ -247,14 +255,19 @@ export function buildWorld(scene, renderer) {
     tray,
     conveyor,
     slotPosition(i, out = new THREE.Vector3()) {
-      return out.set((i - (CONFIG.TRAY_SLOTS - 1) / 2) * CONFIG.SLOT_GAP, 0.62, CONFIG.TRAY_Z);
+      return out.set((i - (N - 1) / 2) * GAP, 0.62, CONFIG.TRAY_Z);
     },
+    // Longer tray in later levels: same width, more (smaller) slots
+    setTraySlots(n) { if (n !== N) fillSlots(n); },
+    get traySlots() { return N; },
+    get trayScale() { return GAP / CONFIG.SLOT_GAP; },
     // LED strip reacts to how full the tray is (call every frame)
     updateTrayLight(count, time) {
-      const [c, k] = LED[Math.min(count, LED.length - 1)];
+      const [c, k] = LED[Math.max(0, Math.min(7, 7 - (N - count)))];
+      if (count === 0) { ledMat.emissive.setHex(LED[0][0]); }
       ledMat.emissive.setHex(c);
       ledMat.color.setHex(c).multiplyScalar(0.4);
-      const pulse = count >= 6 ? 0.65 + 0.35 * Math.sin(time * (count >= 7 ? 12 : 7)) : 1;
+      const pulse = count >= N - 1 ? 0.65 + 0.35 * Math.sin(time * (count >= N ? 12 : 7)) : 1;
       ledMat.emissiveIntensity = k * pulse;
     },
     // Change colours for the level's theme (also sets the CSS page background)

@@ -21,20 +21,32 @@ function shuffle(arr, rng) {
   return arr;
 }
 
-export function difficulty(level) {
+// Everything that grows with the level number
+export function levelSetup(level) {
+  const slots = Math.min(10, 7 + Math.floor((level - 1) / 12));       // tray: 7 -> 10
   return {
-    typeCount: Math.min(GOODS.length, 4 + Math.floor((level - 1) * 0.6)),
-    triples: Math.min(22, 8 + Math.floor(level - 1)),
-    layers: level < 3 ? 2 : level < 8 ? 3 : 4,
+    slots,
+    double: level >= 15,                                                // small inner belt
+    speed: Math.min(3.0, 1.9 + 0.025 * (level - 1)),                    // outer belt units/s
+    interval: Math.max(0.62, 0.95 - 0.008 * (level - 1)),               // seconds between goods
+    wave: Math.max(3, Math.floor((slots - 1) / 2)),                     // goods types per wave
   };
 }
 
-// Returns { level, sequence: [type...], speed }
-// Goods arrive on the conveyor belt in the order of `sequence`. They come in
-// small "waves" (a few triples each), so picking every good as it arrives always
-// works (the tray never needs more than 6 slots): every level is solvable.
+export function difficulty(level) {
+  return {
+    typeCount: Math.min(GOODS.length, 5 + Math.floor((level - 1) * 0.5)),
+    triples: Math.min(26, 8 + Math.floor(level - 1)),
+  };
+}
+
+// Returns { level, sequence: [{type, lane}], ...levelSetup }
+// Goods arrive on the conveyor belt in waves of a few triples. Picking every
+// good as it arrives always works (a wave never needs more tray slots than
+// the tray has), so every level is solvable.
 export function generateLevel(level) {
   const rng = mulberry32(level * 7919 + 13);
+  const setup = levelSetup(level);
   const { typeCount, triples } = difficulty(level);
   const ORDER = [12, 8, 5, 6, 14, 7, 10, 9, 4, 1, 13, 3, 11, 2, 0];
   const pool = shuffle(ORDER.slice(0, 8), rng).concat(shuffle(ORDER.slice(8), rng));
@@ -46,13 +58,14 @@ export function generateLevel(level) {
     if (!bag.length) bag = shuffle(typeIds.slice(), rng);
     list.push(bag.pop());
   }
-  const wave = level < 3 ? 2 : 3; // at most 3 types per wave: picking everything as it comes never overfills the tray
-  const sequence = [];
+  const wave = Math.min(setup.wave, typeCount);
+  const types = [];
   for (let i = 0; i < list.length; i += wave) {
     const part = [];
     for (const type of list.slice(i, i + wave)) part.push(type, type, type);
-    sequence.push(...shuffle(part, rng));
+    types.push(...shuffle(part, rng));
   }
-  const speed = Math.min(3.8, 2.1 + 0.06 * (level - 1));
-  return { level, sequence, speed };
+  // every third good rides the small inner belt (when it is switched on)
+  const sequence = types.map((type, i) => ({ type, lane: setup.double && i % 3 === 2 ? 1 : 0 }));
+  return { level, sequence, ...setup };
 }

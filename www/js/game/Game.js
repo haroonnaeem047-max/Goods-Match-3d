@@ -4,12 +4,11 @@ import { createGood, disposeGood } from '../engine/GoodsFactory.js';
 import { generateLevel } from './LevelGenerator.js';
 import { tween, ease, clearTweens } from '../engine/Tween.js';
 import { Feedback } from '../engine/Feedback.js';
-import { PERIM, pathAt } from '../engine/Conveyor.js';
+import { LANES, pathAt } from '../engine/Conveyor.js';
 
 const TMP = new THREE.Vector3();
 const P2 = {};
 const BELT_Y = 0.62;
-const SPACING = 1.3;
 const GROUND = new THREE.Plane(new THREE.Vector3(0, 1, 0), -BELT_Y);
 
 // Core gameplay: board pile, tapping, tray, triple matching, win / lose.
@@ -32,9 +31,12 @@ export class Game {
     this.score = 0;
     this.beltItems = [];
     this.queue = []; // goods still waiting to enter the belt
-    this.beltOffset = 0;
+    this.beltOffset = [0, 0];
     this.beltV = 0;
     this.speed = 1;
+    this.interval = 1;
+    this.spawnCd = 0;
+    this.slots = CONFIG.TRAY_SLOTS;
     this.freezeUntil = 0;
     this.tray = [];
     this.busy = 0; // running match animations
@@ -59,15 +61,20 @@ export class Game {
     const data = generateLevel(level);
     this.queue = data.sequence.slice();
     this.speed = data.speed;
-    this.beltOffset = 0;
+    this.interval = data.interval;
+    this.slots = data.slots;
+    this.spawnCd = 0;
+    this.beltOffset = [0, 0];
     this.beltV = 0;
     this.freezeUntil = 0;
-    this.world.conveyor.update(0);
+    this.world.setTraySlots(data.slots);
+    this.world.conveyor.setDouble(data.double);
+    this.world.conveyor.update(0, 0);
     this.engine.zoom = 1.22;
     tween({ duration: 1.1, easing: ease.outCubic, onUpdate: (e) => { this.engine.zoom = 1.22 - 0.22 * e; } });
 
     this.state = interactive ? 'playing' : 'idle';
-    this.world.conveyor.update(0);
+    this.world.conveyor.update(0, 0);
     this._emitRemaining();
     if (this.events.onScore) this.events.onScore(0);
   }
@@ -117,7 +124,7 @@ export class Game {
 
   handleTap(clientX, clientY) {
     if (this.state !== 'playing') return;
-    if (this.tray.length >= CONFIG.TRAY_SLOTS) { Feedback.play('error'); return; }
+    if (this.tray.length >= this.slots) { Feedback.play('error'); return; }
     const rect = this.engine.canvas.getBoundingClientRect();
     this.ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.engine.camera.updateMatrixWorld();
@@ -125,7 +132,7 @@ export class Game {
     // Forgiving tap: find the point on the belt level, take the closest good
     const hit = this.raycaster.ray.intersectPlane(GROUND, TMP);
     if (!hit) return;
-    let best = null, bd = 0.95;
+    let best = null, bd = 0.85;
     for (const it of this.beltItems) {
       if (it.state !== 'belt' || it.age < 0.25) continue;
       const d = Math.hypot(it.root.position.x - hit.x, it.root.position.z - hit.z);
@@ -156,7 +163,7 @@ export class Game {
     const qFrom = root.quaternion.clone();
     const qTo = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, 0, 0));
     const s0 = root.scale.x;
-    const s1 = item.baseScale * CONFIG.TRAY_ITEM_SCALE;
+    const s1 = item.baseScale * CONFIG.TRAY_ITEM_SCALE * this.world.trayScale;
     tween({
       duration: 0.4, easing: ease.inOutCubic,
       onUpdate: (e) => {
@@ -243,7 +250,7 @@ export class Game {
     const flying = this.tray.some((i) => i.state === 'flying');
     if (this.queue.length === 0 && this.beltItems.length === 0 && this.tray.length === 0 && this.busy === 0) {
       this._win();
-    } else if (this.tray.length >= CONFIG.TRAY_SLOTS && !flying) {
+    } else if (this.tray.length >= this.slots && !flying) {
       this._lose();
     }
   }
@@ -313,7 +320,7 @@ export class Game {
     this.particles.burst(item.root.position.clone(), { count: 14, speed: 3, life: 0.6 });
     this.trayGroup.remove(item.root);
     disposeGood(item.root);
-    this.queue.unshift(item.type);
+    this.queue.unshift({ type: item.type, lane: item.lane });
     this._emitRemaining();
     return true;
   }
@@ -349,14 +356,17 @@ export class Game {
 
   _trySpawn() {
     if (!this.queue.length) return;
-    let minS = Infinity, maxS = -Infinity;
-    for (const it of this.beltItems) { minS = Math.min(minS, it.s); maxS = Math.max(maxS, it.s); }
-    if (this.beltItems.length && minS < SPACING) return;
-    const type = this.queue.shift();
-    const root = createGood(type);
+    const next = this.queue[0];
+    const lane = next.lane;
+    let minS = Infinity;
+    for (const it of this.beltItems) if (it.lane === lane) minS = Math.min(minS, it.s);
+    if (minS < LANES[lane].spacing) return;
+    this.queue.shift();
+    this.spawnCd = this.interval;
+    const root = createGood(next.type);
     const item = {
-      type, root, state: 'belt', s: 0, age: 0, hintUntil: 0,
-      baseScale: root.userData.baseScale, yaw: Math.random() * Math.PI * 2,
+      type: next.type, lane, root, state: 'belt', s: 0, age: 0, hintUntil: 0,
+      baseScale: root.userData.baseScale * LANES[lane].scale, yaw: Math.random() * Math.PI * 2,
     };
     root.userData.item = item;
     root.scale.setScalar(0.001);
@@ -373,23 +383,25 @@ export class Game {
       const frozen = this.engine.time < this.freezeUntil;
       this.beltV += ((frozen ? 0 : this.speed) - this.beltV) * (1 - Math.exp(-dt * 5));
       const adv = this.beltV * dt;
-      this.beltOffset += adv;
-      this.world.conveyor.update(this.beltOffset);
-      for (const it of this.beltItems) it.s += adv;
+      this.beltOffset[0] += adv;
+      this.beltOffset[1] += adv * LANES[1].speed;
+      this.world.conveyor.update(this.beltOffset[0], this.beltOffset[1]);
+      for (const it of this.beltItems) it.s += adv * LANES[it.lane].speed;
       // A good that makes a full lap without being picked is lost: level failed
-      if (this.state === 'playing' && this.beltItems.some((it) => it.state === 'belt' && it.s >= PERIM)) this._missLose();
-      this._trySpawn();
+      if (this.state === 'playing' && this.beltItems.some((it) => it.state === 'belt' && it.s >= LANES[it.lane].P)) this._missLose();
+      if (!frozen) this.spawnCd -= dt;
+      if (this.spawnCd <= 0) this._trySpawn();
     }
     for (const it of this.beltItems) {
       if (it.state !== 'belt') continue;
       it.age += dt;
-      pathAt(it.s, P2);
+      pathAt(it.s, P2, it.lane);
       const k = Math.min(1, it.age / 0.35);
       const e = 1 - (1 - k) * (1 - k);
       it.root.position.set(P2.x, BELT_Y + (1 - e) * (1 - e) * 1.6, P2.z);
       it.root.rotation.y = it.yaw + this.engine.time * 0.7;
       let sc = it.baseScale * e;
-      if (it.s > PERIM - 4 && this.state === 'playing') sc *= 1 + 0.1 * Math.sin(this.engine.time * 16);
+      if (it.s > LANES[it.lane].P - 4 && this.state === 'playing') sc *= 1 + 0.1 * Math.sin(this.engine.time * 16);
       if (it.hintUntil) {
         if (this.engine.time < it.hintUntil) sc *= 1.12 + 0.1 * Math.sin(this.engine.time * 12);
         else it.hintUntil = 0;
