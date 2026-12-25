@@ -166,3 +166,4 @@ body::before { content: ""; position: fixed; inset: -20%; pointer-events: none; 
 .testad-count { font-size: 54px; margin: 6px 0 14px; }
 .testad .link { display: block; margin: 12px auto 0; background: none; border: 0; color: #b9b3ff; font-weight: 700; }
 .row.pack .grow { flex: 1; min-width: 0; } .row.pack .mini { flex: none; }
+.btn.hidden { display: none; }

@@ -59,6 +59,7 @@ export class Game {
     this.world.setTheme(level);
     this.history = [];
     this.maxTray = 0;
+    this.canRevive = true;
     const data = generateLevel(level, availableGoods());
     this.queue = data.sequence.slice();
     this.speed = data.speed;
@@ -96,6 +97,24 @@ export class Game {
     this.tray = [];
     this.busy = 0;
     this.engine.timeScale = 1;
+  }
+
+  // After a loss (and a rewarded ad): put every good that was still in play back
+  // in the queue and carry on with the same level and score.
+  revive() {
+    if (this.state !== 'lost' || !this.canRevive) return false;
+    this.canRevive = false;
+    const back = [...this.tray, ...this.beltItems].map((it) => ({ type: it.type, lane: it.lane || 0 }));
+    const rest = this.queue;
+    this.clearLevel();
+    this.queue = back.concat(rest);
+    this.history = [];
+    this.beltV = 0;
+    this.freezeUntil = 0;
+    this.spawnCd = 0.8;
+    this.state = 'playing';
+    this._emitRemaining();
+    return true;
   }
 
   restart() {

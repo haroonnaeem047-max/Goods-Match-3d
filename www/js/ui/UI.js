@@ -32,6 +32,7 @@ export class UI {
     bind('btn-pause-home', 'home');
     bind('btn-next', 'next');
     bind('btn-win-home', 'home');
+    bind('btn-revive', 'revive');
     bind('btn-retry', 'restart');
     bind('btn-lose-home', 'home');
 
@@ -123,7 +124,8 @@ export class UI {
     this._show('win');
   }
 
-  showLose({ level, score }) {
+  showLose({ level, score, canRevive = false }) {
+    $('btn-revive').classList.toggle('hidden', !canRevive);
     $('lose-level').textContent = level;
     $('lose-score').textContent = score;
     this._show('lose');

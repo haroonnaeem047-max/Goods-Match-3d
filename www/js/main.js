@@ -7,6 +7,7 @@ import { Game } from './game/Game.js';
 import { Storage } from './game/Storage.js';
 import * as R from './game/Rewards.js';
 import { UI } from './ui/UI.js';
+import { Ads } from './game/Ads.js';
 
 function boot() {
   const save = Storage.load();
@@ -47,7 +48,7 @@ function boot() {
     onLose: ({ score, level }) => {
       Feedback.play('lose');
       Feedback.vibrate(200);
-      ui.showLose({ level, score });
+      ui.showLose({ level, score, canRevive: game.canRevive });
     },
   });
 
@@ -73,6 +74,12 @@ function boot() {
     playLevel: (n) => startLevel(n),
     pause: () => { game.pause(); ui.showPause(); },
     resume: () => { ui.hidePause(); game.resume(); },
+    revive: async () => {
+      const ok = await Ads.showRewarded();
+      if (!ok) return;
+      ui.hideAllOverlays(); ui.showHud();
+      game.revive();
+    },
     restart: () => { ui.hideAllOverlays(); ui.showHud(); game.restart(); },
     home: goHome,
     next: () => startLevel(game.level + 1),
