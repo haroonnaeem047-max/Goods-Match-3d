@@ -249,7 +249,7 @@ export class UI {
       row.className = 'row';
       const done = m.progress >= m.target;
       row.innerHTML = `<div class="grow">${m.text}<small>${m.progress}/${m.target} · Reward: ${R.describe(m.reward)}</small>
-        <div class="bar"><i style="width:${p.free || st.unlocked ? 100 : Math.round(((st.days * Packs.ADS_PER_DAY + (st.adsToday >= Packs.ADS_PER_DAY ? 0 : st.adsToday)) / (Packs.DAYS_NEEDED * Packs.ADS_PER_DAY)) * 100)}%"></i></div></div>`;
+        <div class="bar"><i style="width:${Math.min(100, Math.round((m.progress / m.target) * 100))}%"></i></div></div>`;
       const b = document.createElement('button');
       b.className = 'mini';
       b.textContent = m.claimed ? 'Done' : 'Claim';
@@ -307,7 +307,7 @@ export class UI {
       if (p.free) info = 'Free · always unlocked';
       else if (st.unlocked) info = 'Unlocked ✓';
       else info = `Day ${st.days}/${Packs.DAYS_NEEDED} · today ${st.adsToday}/${Packs.ADS_PER_DAY} ads`;
-      row.innerHTML = `<span style="font-size:32px">${p.icon}</span><div class="grow">${p.name} <small>${p.goods.length} goods</small><small class="names">${names}</small><div class="bar"><i style="width:${p.free || st.unlocked ? 100 : Math.round(((st.days * Packs.ADS_PER_DAY + st.adsToday * (st.canWatch || st.adsToday >= Packs.ADS_PER_DAY ? 1 : 0)) / (Packs.DAYS_NEEDED * Packs.ADS_PER_DAY)) * 100)}%"></i></div><small>${info}</small></div>`;
+      row.innerHTML = `<span style="font-size:32px">${p.icon}</span><div class="grow">${p.name} <small>${p.goods.length} goods</small><small class="names">${names}</small><div class="bar"><i style="width:${p.free || st.unlocked ? 100 : Math.round(((st.days * Packs.ADS_PER_DAY + (st.adsToday >= Packs.ADS_PER_DAY ? 0 : st.adsToday)) / (Packs.DAYS_NEEDED * Packs.ADS_PER_DAY)) * 100)}%"></i></div><small>${info}</small></div>`;
       if (!p.free && !st.unlocked) {
         const b = document.createElement('button');
         b.className = 'mini';
