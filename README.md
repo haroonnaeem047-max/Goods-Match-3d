@@ -96,3 +96,14 @@ then open http://localhost:8080 (the game uses ES modules, so opening index.html
 
 - Level generation in Phase 1 is deterministic (level N is always the same) but does not yet *guarantee* solvability; that guarantee is added in Phase 3.
 - Three.js is bundled in `www/js/lib` so the game runs fully offline.
+
+
+## Current state (final before AdMob)
+- Conveyor-belt gameplay: one belt, a second inner belt from level 15, tray grows 7 -> 10 slots.
+- A good that completes a full lap unpicked = level failed. Every level is solvable.
+- 50 goods: Starter pack (15, free) + 4 packs (Fruit & Veg, Food & Drinks, Home & Shop, Toys & Cute),
+  each unlocked by watching 3 rewarded ads a day for 7 days (Packs screen).
+- Rewarded "Continue" after a loss (once per level), power-ups Undo / Freeze / Hint.
+- Daily reward, spin wheel, missions, shop, settings, level select, full-screen Android.
+- Ads are currently a TEST AD placeholder in `www/js/game/Ads.js` -> replace `showRewarded()` with AdMob.
+- Still to do: AdMob (test, then real IDs), game modes, music, release signing.
