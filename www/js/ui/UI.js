@@ -44,6 +44,7 @@ export class UI {
     $('btn-open-spin').addEventListener('click', () => { Feedback.play('click'); this.openSpin(); });
     $('btn-open-missions').addEventListener('click', () => { Feedback.play('click'); this.openMissions(); });
     $('btn-open-packs').addEventListener('click', () => { Feedback.play('click'); this.openPacks(); });
+    const plus = $('btn-coin-plus'); if (plus) plus.addEventListener('click', () => { Feedback.play('click'); this.openShop(); });
     $('btn-open-shop').addEventListener('click', () => { Feedback.play('click'); this.openShop(); });
     $('btn-open-settings').addEventListener('click', () => { Feedback.play('click'); this.openSettings(); });
     $('btn-open-levels').addEventListener('click', () => { Feedback.play('click'); this.openLevels(); });
@@ -82,7 +83,12 @@ export class UI {
     this._tt = setTimeout(() => t.classList.remove('show'), 1800);
   }
 
-  hideLoading() { const l = $('loading'); l.classList.add('hidden'); setTimeout(() => l.remove(), 600); }
+  // keep the splash on screen at least ~1.6 s so it looks intentional, not a flash
+  hideLoading() {
+    const l = $('loading');
+    const wait = Math.max(0, 1700 - performance.now());
+    setTimeout(() => { l.classList.add('hidden'); setTimeout(() => l.remove(), 700); }, wait);
+  }
 
   showHome(level) {
     $('home-level').textContent = level;
@@ -137,10 +143,23 @@ export class UI {
     el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
   }
   setRemaining(n) { $('hud-remaining').textContent = n; }
+  // coins count up smoothly and the pill gives a little bounce
   setCoins(n) {
-    $('hud-coins').textContent = n;
-    $('home-coins').textContent = n;
     $('shop-coins').textContent = n;
+    const from = this._coins == null ? n : this._coins;
+    this._coins = n;
+    const els = [$('hud-coins'), $('home-coins')];
+    cancelAnimationFrame(this._coinRaf);
+    if (from === n) { els.forEach((e) => { e.textContent = n; }); return; }
+    const t0 = performance.now(), dur = 600;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur);
+      const v = Math.round(from + (n - from) * (1 - (1 - k) * (1 - k)));
+      els.forEach((e) => { e.textContent = v; });
+      if (k < 1) this._coinRaf = requestAnimationFrame(step);
+    };
+    this._coinRaf = requestAnimationFrame(step);
+    els.forEach((e) => { const p = e.parentElement; p.classList.remove('coin-bump'); void p.offsetWidth; p.classList.add('coin-bump'); });
   }
   setLevel(n) { $('hud-level').textContent = n; }
   setPowerups() {

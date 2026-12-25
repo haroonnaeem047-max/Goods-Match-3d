@@ -70,6 +70,7 @@ export class Game {
     this.beltV = 0;
     this.freezeUntil = 0;
     this.world.setTraySlots(data.slots);
+    this.world.tray.visible = interactive; // the home screen shows only the belt
     this.world.conveyor.setDouble(data.double);
     this.world.conveyor.update(0, 0);
     this.engine.zoom = 1.22;

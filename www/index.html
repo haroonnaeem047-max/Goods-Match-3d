@@ -41,8 +41,9 @@
     <!-- Home -->
     <section id="screen-home" class="screen">
       <div class="home-top">
-        <button id="btn-open-settings" class="icon-btn" aria-label="Settings">⚙️</button>
-        <div class="coin-pill"><span class="coin"></span><span id="home-coins">0</span></div>
+        <div class="avatar">👷</div>
+        <div class="coin-pill gold"><span class="coin"></span><span id="home-coins">0</span><button id="btn-coin-plus" class="plus" aria-label="Shop">+</button></div>
+        <button id="btn-open-settings" class="round-btn" aria-label="Settings">⚙️</button>
       </div>
       <div class="logo">
         <div class="logo-small">GOODS</div>
@@ -50,18 +51,21 @@
         <div class="logo-tag">Tap · Match · Clear</div>
       </div>
       <div class="side side-left">
-        <button id="btn-open-daily" class="tile"><span class="tile-ico">🎁</span><span class="tile-name">Daily</span><i class="dot" id="dot-daily"></i></button>
         <button id="btn-open-spin" class="tile"><span class="tile-ico">🎡</span><span class="tile-name">Spin</span><i class="dot" id="dot-spin"></i></button>
         <button id="btn-open-packs" class="tile"><span class="tile-ico">🧺</span><span class="tile-name">Packs</span><i class="dot" id="dot-packs"></i></button>
       </div>
       <div class="side side-right">
+        <button id="btn-open-daily" class="tile"><span class="tile-ico">🎁</span><span class="tile-name">Daily</span><i class="dot" id="dot-daily"></i></button>
         <button id="btn-open-missions" class="tile"><span class="tile-ico">📋</span><span class="tile-name">Missions</span><i class="dot" id="dot-missions"></i></button>
-        <button id="btn-open-shop" class="tile"><span class="tile-ico">🛒</span><span class="tile-name">Shop</span></button>
       </div>
       <div class="home-bottom">
         <button id="btn-play" class="btn btn-green btn-xl">PLAY<small>Level <span id="home-level">1</span></small></button>
-        <button id="btn-open-levels" class="btn btn-blue btn-small">Select Level</button>
       </div>
+      <nav class="navbar">
+        <button id="btn-open-shop" class="nav"><span class="nav-ico">🛒</span><b>Shop</b></button>
+        <button class="nav active" aria-current="page"><span class="nav-ico mascot">👷</span><b>Home</b></button>
+        <button id="btn-open-levels" class="nav"><span class="nav-ico">🏆</span><b>Levels</b></button>
+      </nav>
     </section>
 
     <!-- Pause -->
@@ -172,7 +176,16 @@
     </section>
 
     <div id="toast"></div>
-    <div id="loading"><div class="spinner"></div><div>Loading…</div></div>
+    <div id="loading">
+      <div class="ld-goods"><i>🍎</i><i>🧸</i><i>🎁</i><i>🍔</i><i>⭐</i><i>🍌</i></div>
+      <div class="logo ld-logo">
+        <div class="logo-small">GOODS</div>
+        <div class="logo-big">MATCH <span>3D</span></div>
+        <div class="logo-tag">Tap · Match · Clear</div>
+      </div>
+      <div class="ld-bar"><i></i></div>
+      <div class="ld-text">Loading…</div>
+    </div>
   </div>
 
   <script type="module" src="js/main.js"></script>
