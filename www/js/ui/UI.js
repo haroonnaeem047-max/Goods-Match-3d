@@ -57,8 +57,14 @@ export class UI {
   }
 
   // ---------- basic show / hide ----------
-  _show(name) { this.screens[name].classList.remove('hidden'); }
-  _hide(name) { this.screens[name].classList.add('hidden'); }
+  _show(name) { this.screens[name].classList.remove('hidden'); this._syncRender(); }
+  _hide(name) { this.screens[name].classList.add('hidden'); this._syncRender(); }
+  // Stop drawing the 3D scene while a menu is open (it is hidden behind it anyway)
+  _syncRender() {
+    const eng = window.gm3d && window.gm3d.engine;
+    if (!eng) return;
+    eng.renderPaused = MODALS.some((m) => this.screens[m] && !this.screens[m].classList.contains('hidden'));
+  }
 
   closeModal(name) {
     if (name === 'spin' && this.spinning) return; // let the wheel finish

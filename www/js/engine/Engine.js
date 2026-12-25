@@ -28,6 +28,7 @@ export class Engine {
     this.updaters = [];
     this._last = 0;
     this._running = false;
+    this.renderPaused = false; // set while a menu covers the screen (saves battery, avoids lag)
 
     this.resize = this.resize.bind(this);
     window.addEventListener('resize', this.resize);
@@ -80,7 +81,7 @@ export class Engine {
       updateTweens(dt);
       for (const fn of this.updaters) fn(dt, real);
       this.updateCamera();
-      this.renderer.render(this.scene, this.camera);
+      if (!this.renderPaused) this.renderer.render(this.scene, this.camera);
     };
     requestAnimationFrame(loop);
   }

@@ -20,7 +20,7 @@ body::before { content: ""; position: fixed; inset: -20%; pointer-events: none; 
 .screen > * { pointer-events: auto; }
 .hidden { opacity: 0; visibility: hidden; pointer-events: none !important; }
 .hidden > * { pointer-events: none !important; }
-.modal { justify-content: center; background: rgba(20, 10, 60, .55); backdrop-filter: blur(3px); pointer-events: auto; }
+.modal { justify-content: center; background: rgba(20, 10, 60, .72); pointer-events: auto; }
 .modal.hidden { transform: scale(1.04); }
 
 .home-top { width: 100%; display: flex; justify-content: space-between; align-items: center; }
