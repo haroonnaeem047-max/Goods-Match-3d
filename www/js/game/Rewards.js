@@ -79,14 +79,18 @@ export function spinWheel(viaAd = false) {
 
 // ---------- Daily missions ----------
 const MISSION_DEFS = [
-  { id: 'matches', text: 'Make 15 matches', target: 15, reward: { coins: 40 } },
-  { id: 'levels', text: 'Clear 2 levels', target: 2, reward: { coins: 60 } },
-  { id: 'stars', text: 'Get a 3-star level', target: 1, reward: { coins: 80 } },
+  { id: 'matches', stat: 'matches', text: 'Make 15 matches', target: 15, reward: { coins: 40 } },
+  { id: 'levels', stat: 'levels', text: 'Clear 2 levels', target: 2, reward: { coins: 60 } },
+  { id: 'stars', stat: 'stars', text: 'Get a 3-star level', target: 1, reward: { coins: 80 } },
+  { id: 'matches2', stat: 'matches', text: 'Make 40 matches', target: 40, reward: { coins: 100 } },
+  { id: 'levels5', stat: 'levels', text: 'Clear 5 levels', target: 5, reward: { coins: 150 } },
+  { id: 'powerups', stat: 'powerups', text: 'Use 3 power-ups', target: 3, reward: { coins: 60 } },
+  { id: 'ad', stat: 'ad', text: 'Watch 1 ad', target: 1, reward: { coins: 100 } },
 ];
 
 export function ensureMissions() {
   const m = Storage.data.missions;
-  if (!m.startTs || left(m.startTs) === 0 || !m.list.length) {
+  if (!m.startTs || left(m.startTs) === 0 || m.list.length !== MISSION_DEFS.length) {
     m.date = 'x';
     m.startTs = Date.now();
     m.list = MISSION_DEFS.map((d) => ({ id: d.id, progress: 0, claimed: false }));
@@ -95,12 +99,13 @@ export function ensureMissions() {
   return MISSION_DEFS.map((d, i) => ({ ...d, ...m.list[i] }));
 }
 
-export function missionProgress(id, amount = 1) {
+export function missionProgress(stat, amount = 1) {
   ensureMissions();
-  const i = MISSION_DEFS.findIndex((d) => d.id === id);
-  if (i < 0) return;
-  const m = Storage.data.missions.list[i];
-  m.progress = Math.min(MISSION_DEFS[i].target, m.progress + amount);
+  MISSION_DEFS.forEach((d, i) => {
+    if (d.stat !== stat) return;
+    const m = Storage.data.missions.list[i];
+    m.progress = Math.min(d.target, m.progress + amount);
+  });
   Storage.save();
 }
 

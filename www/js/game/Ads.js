@@ -47,6 +47,12 @@ export const Ads = {
 
   // Resolves true only if the player watched enough to earn the reward.
   async showRewarded() {
+    const ok = await this._rewardedRaw();
+    if (ok && typeof this.onReward === 'function') { try { this.onReward(); } catch (_) { /* ignore */ } }
+    return ok;
+  },
+
+  async _rewardedRaw() {
     this.lastError = '';
     const AdMob = plugin();
     if (!AdMob) return testScreen('Video ad', true);

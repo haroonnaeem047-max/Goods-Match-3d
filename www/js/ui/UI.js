@@ -315,9 +315,16 @@ export class UI {
         <div class="bar"><i style="width:${Math.min(100, Math.round((m.progress / m.target) * 100))}%"></i></div></div>`;
       const b = document.createElement('button');
       b.className = 'mini';
-      b.textContent = m.claimed ? 'Done' : 'Claim';
-      b.disabled = m.claimed || !done;
-      b.addEventListener('click', () => {
+      b.textContent = m.claimed ? 'Done' : (m.id === 'ad' && !done ? '▶ Watch' : 'Claim');
+      b.disabled = m.claimed || (!done && m.id !== 'ad');
+      b.addEventListener('click', async () => {
+        if (m.id === 'ad' && !done) {
+          b.disabled = true;
+          const ok = await Ads.showRewarded();
+          if (!ok && Ads.lastError && Ads.lastError !== 'closed-early') this.toast('Ad not available right now. Try again later');
+          this.openMissions();
+          return;
+        }
         const rw = R.claimMission(i);
         if (rw) { Feedback.play('coin'); this.toast('You got ' + R.describe(rw) + '!'); this.setCoins(Storage.data.coins); this.openMissions(); }
       });

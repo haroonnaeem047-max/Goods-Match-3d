@@ -95,6 +95,7 @@ function boot() {
       const ok = kind === 'undo' ? game.undo() : kind === 'shuffle' ? game.shuffle() : game.hint();
       if (ok) {
         Storage.data.powerups[kind]--;
+        R.missionProgress('powerups', 1);
         Storage.save();
         ui.setPowerups();
         Feedback.play('powerup');
@@ -115,6 +116,7 @@ function boot() {
   // Home screen background: a decorative, non-interactive pile
   game.loadLevel(save.level, { interactive: false });
   engine.start();
+  Ads.onReward = () => R.missionProgress('ad', 1); // any rewarded ad the player watches counts for the daily "Watch 1 ad" mission
   Ads.init();
   ui.hideLoading();
 
