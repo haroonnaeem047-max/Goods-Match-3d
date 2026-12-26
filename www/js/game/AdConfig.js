@@ -7,9 +7,9 @@
 // (name "admob_app_id"). NEVER click real ads yourself while testing.
 // ======================================================================
 export const ADS = {
-  testing: true,
-  rewardedId: 'ca-app-pub-3940256099942544/5224354917',      // TEST rewarded
-  interstitialId: 'ca-app-pub-3940256099942544/1033173712',  // TEST interstitial
+  testing: false,
+  rewardedId: 'ca-app-pub-6073846587325342/7954912875',      // REAL rewarded
+  interstitialId: 'ca-app-pub-6073846587325342/7198721631',  // REAL interstitial
 
   // Interstitial rules: none until the player has completed level 50,
   // then one after every 4th completed level (54, 58, 62, ...).
