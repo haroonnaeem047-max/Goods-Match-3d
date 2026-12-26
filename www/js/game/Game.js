@@ -166,6 +166,10 @@ export class Game {
   pick(item) {
     item.state = 'flying';
     this.beltItems.splice(this.beltItems.indexOf(item), 1);
+    // Goods ahead of the picked one slip back to close the hole (frees room again)
+    for (const o of this.beltItems) {
+      if (o.state === 'belt' && o.lane === item.lane && o.s > item.s) o.back = (o.back || 0) + LANES[o.lane].spacing;
+    }
     this.trayGroup.add(item.root);
 
     // Keep identical goods next to each other in the tray
@@ -395,6 +399,20 @@ export class Game {
     this.beltItems.push(item);
   }
 
+  // Goods that have a gap behind them glide backwards along the belt
+  _slideBack(dt) {
+    const list = this.beltItems.filter((i) => i.state === 'belt' && i.back > 0).sort((a, b) => a.s - b.s);
+    for (const it of list) {
+      let behind = -Infinity;
+      for (const o of this.beltItems) if (o !== it && o.lane === it.lane && o.state === 'belt' && o.s < it.s) behind = Math.max(behind, o.s);
+      const room = it.s - (behind + LANES[it.lane].spacing * 0.95);
+      const d = Math.min(it.back, 3.2 * dt, Math.max(0, room));
+      it.s -= d;
+      it.back -= d;
+      if (room <= 0.001) it.back = 0;
+    }
+  }
+
   // ---------- Per-frame ----------
 
   update(dt) {
@@ -408,6 +426,7 @@ export class Game {
       this.beltOffset[1] += adv * LANES[1].speed;
       this.world.conveyor.update(this.beltOffset[0], this.beltOffset[1]);
       for (const it of this.beltItems) it.s += adv * LANES[it.lane].speed;
+      this._slideBack(dt);
       // A good that makes a full lap without being picked is lost: level failed
       if (this.state === 'playing' && this.beltItems.some((it) => it.state === 'belt' && it.s >= LANES[it.lane].P)) this._missLose();
       if (!frozen) this.spawnCd -= dt;
