@@ -1,4 +1,13 @@
-import { Storage, today, yesterday } from './Storage.js';
+import { Storage } from './Storage.js';
+
+// All timers are real 24-hour timers (not calendar days).
+export const DAY_MS = 24 * 60 * 60 * 1000;
+const left = (ts) => Math.max(0, ts + DAY_MS - Date.now());
+export function fmtTime(ms) {
+  const t = Math.ceil(ms / 1000);
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  return [h, m, s].map((v) => String(v).padStart(2, '0')).join(':');
+}
 
 // ---------- helpers ----------
 export function grant(reward) {
@@ -21,13 +30,13 @@ export const DAY_REWARDS = [
 
 export function dailyStatus() {
   const d = Storage.data.daily;
-  const t = today();
-  const canClaim = d.lastClaim !== t;
-  const alive = d.lastClaim === t || d.lastClaim === yesterday();
+  const wait = d.lastTs ? left(d.lastTs) : 0;
+  const canClaim = wait === 0;
+  const alive = d.lastTs && Date.now() - d.lastTs < 2 * DAY_MS; // missed a whole extra day: streak restarts
   const streak = alive ? d.streak : 0;
   const nextIndex = streak % 7;
   const claimedUpTo = canClaim ? nextIndex - 1 : (streak - 1) % 7; // last claimed tile index
-  return { canClaim, streak, nextIndex, claimedUpTo };
+  return { canClaim, streak, nextIndex, claimedUpTo, wait };
 }
 
 export function claimDaily() {
@@ -35,7 +44,7 @@ export function claimDaily() {
   if (!s.canClaim) return null;
   const reward = DAY_REWARDS[s.nextIndex];
   grant(reward);
-  Storage.data.daily = { lastClaim: today(), streak: s.streak + 1 };
+  Storage.data.daily = { lastClaim: 'x', streak: s.streak + 1, lastTs: Date.now() };
   Storage.save();
   return reward;
 }
@@ -52,16 +61,18 @@ export const WHEEL = [
   { label: '500', reward: { coins: 500 }, weight: 1, color: '#ffd54f' },
 ];
 
-export const canFreeSpin = () => Storage.data.spin.lastFree !== today();
+export const spinWait = () => (Storage.data.spin.lastTs ? left(Storage.data.spin.lastTs) : 0);
+export const canFreeSpin = () => spinWait() === 0;
 
 // Picks the winning segment and gives the prize right away (so closing the app mid-spin loses nothing).
-export function spinWheel() {
-  if (!canFreeSpin()) return -1;
+// viaAd = true: an extra spin that the player earned by watching a rewarded ad (does not touch the 24h timer)
+export function spinWheel(viaAd = false) {
+  if (!viaAd && !canFreeSpin()) return -1;
   const total = WHEEL.reduce((a, s) => a + s.weight, 0);
   let r = Math.random() * total;
   let idx = 0;
   for (let i = 0; i < WHEEL.length; i++) { r -= WHEEL[i].weight; if (r <= 0) { idx = i; break; } }
-  Storage.data.spin.lastFree = today();
+  if (!viaAd) { Storage.data.spin.lastFree = 'x'; Storage.data.spin.lastTs = Date.now(); }
   grant(WHEEL[idx].reward);
   return idx;
 }
@@ -75,8 +86,9 @@ const MISSION_DEFS = [
 
 export function ensureMissions() {
   const m = Storage.data.missions;
-  if (m.date !== today() || !m.list.length) {
-    m.date = today();
+  if (!m.startTs || left(m.startTs) === 0 || !m.list.length) {
+    m.date = 'x';
+    m.startTs = Date.now();
     m.list = MISSION_DEFS.map((d) => ({ id: d.id, progress: 0, claimed: false }));
     Storage.save();
   }
@@ -101,6 +113,7 @@ export function claimMission(i) {
   return m.reward;
 }
 
+export const missionsWait = () => left(Storage.data.missions.startTs || Date.now());
 export const hasMissionToClaim = () => ensureMissions().some((m) => !m.claimed && m.progress >= m.target);
 
 // ---------- Shop (spend coins) ----------
@@ -109,6 +122,14 @@ export const SHOP = [
   { id: 'shuffle', icon: '❄️', name: 'Freeze x3', price: 90, reward: { powerup: 'shuffle', n: 3 } },
   { id: 'hint', icon: '💡', name: 'Hint x3', price: 90, reward: { powerup: 'hint', n: 3 } },
 ];
+
+// Same item, paid with a rewarded ad instead of coins (gives 1 piece)
+export function buyWithAd(id) {
+  const item = SHOP.find((x) => x.id === id);
+  if (!item) return false;
+  grant({ powerup: item.reward.powerup, n: 1 });
+  return true;
+}
 
 export function buy(id) {
   const item = SHOP.find((s) => s.id === id);
