@@ -76,13 +76,13 @@ function boot() {
     resume: () => { ui.hidePause(); game.resume(); },
     revive: async () => {
       const ok = await Ads.showRewarded();
-      if (!ok) return;
+      if (!ok) { if (Ads.lastError && Ads.lastError !== 'closed-early') ui.toast('Ad not available right now. Try again later'); return; }
       ui.hideAllOverlays(); ui.showHud();
       game.revive();
     },
     restart: () => { ui.hideAllOverlays(); ui.showHud(); game.restart(); },
     home: goHome,
-    next: () => startLevel(game.level + 1),
+    next: async () => { await Ads.maybeInterstitial(game.level); startLevel(game.level + 1); },
     powerup: (kind) => {
       if (game.state !== 'playing') return;
       if (Storage.data.powerups[kind] <= 0) {
@@ -115,6 +115,7 @@ function boot() {
   // Home screen background: a decorative, non-interactive pile
   game.loadLevel(save.level, { interactive: false });
   engine.start();
+  Ads.init();
   ui.hideLoading();
 
   // Show the daily reward automatically when it is waiting

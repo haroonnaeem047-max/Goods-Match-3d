@@ -105,5 +105,5 @@ then open http://localhost:8080 (the game uses ES modules, so opening index.html
   each unlocked by watching 3 rewarded ads a day for 7 days (Packs screen).
 - Rewarded "Continue" after a loss (once per level), power-ups Undo / Freeze / Hint.
 - Daily reward, spin wheel, missions, shop, settings, level select, full-screen Android.
-- Ads are currently a TEST AD placeholder in `www/js/game/Ads.js` -> replace `showRewarded()` with AdMob.
-- Still to do: AdMob (test, then real IDs), game modes, music, release signing.
+- AdMob added (Google TEST ids): rewarded on request, interstitial only after level 50 then every 4th level. Config: `www/js/game/AdConfig.js`; guide: `ADMOB_GUIDE_URDU.md`.
+- Still to do: real AdMob IDs, game modes, music, release signing.

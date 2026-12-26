@@ -4,4 +4,6 @@
     <string name="title_activity_main">Goods Match 3D</string>
     <string name="package_name">com.goodsmatch3d.game</string>
     <string name="custom_url_scheme">com.goodsmatch3d.game</string>
+    <!-- AdMob APP id. This is Google's official TEST id. Replace with your real one before release. -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
 </resources>

@@ -2,6 +2,7 @@ import { Storage } from '../game/Storage.js';
 import * as R from '../game/Rewards.js';
 import { Feedback } from '../engine/Feedback.js';
 import * as Packs from '../game/Packs.js';
+import { Ads } from '../game/Ads.js';
 import { GOODS } from '../engine/GoodsFactory.js';
 
 // Handles every on-screen menu / HUD element (plain HTML on top of the 3D canvas).
@@ -337,6 +338,7 @@ export class UI {
         b.addEventListener('click', async () => {
           b.disabled = true;
           const r = await Packs.watchAd(p.id);
+          if (!r.ok && Ads.lastError && Ads.lastError !== 'closed-early') this.toast('Ad not available right now. Try again later');
           if (r.ok) {
             Feedback.play('powerup');
             if (r.unlocked) this.toast(p.name + ' unlocked! 🎉');
