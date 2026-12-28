@@ -359,3 +359,7 @@ button, input, select, textarea, canvas { font-family: var(--font); }
 .panel .list::-webkit-scrollbar { display: none; }
 #missions-list { max-height: 60vh; }
 .close-x { z-index: 6; }
+
+/* splash: contents vanish instantly so text never shows over the home screen */
+#loading.hidden { transition: opacity .18s, visibility .18s; }
+#loading.hidden > *, #loading.hidden::before { opacity: 0 !important; transition: opacity .06s; }

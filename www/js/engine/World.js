@@ -88,7 +88,7 @@ export function buildWorld(scene, renderer) {
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.1);
   sun.position.set(-6, 14, 7);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(512, 512);
   const sc = sun.shadow.camera;
   sc.left = -9; sc.right = 9; sc.top = 12; sc.bottom = -12; sc.near = 1; sc.far = 45;
   sun.shadow.bias = -0.0004;

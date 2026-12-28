@@ -8,7 +8,7 @@ export class Engine {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: false,
       alpha: true,
       powerPreference: 'high-performance',
     });
@@ -44,8 +44,9 @@ export class Engine {
   resize() {
     const w = Math.max(1, this.canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, this.canvas.clientHeight || window.innerHeight);
-    const pr = Math.min(window.devicePixelRatio || 1, 2);
-    this.renderer.setPixelRatio(pr);
+    this._basePR = Math.min(window.devicePixelRatio || 1, 1.5);
+    if (this._pr == null || this._pr > this._basePR) this._pr = this._basePR;
+    this.renderer.setPixelRatio(this._pr);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -67,6 +68,18 @@ export class Engine {
     cam.updateMatrixWorld();
   }
 
+  // Auto quality: if frames stay slow, lower the render resolution a step (never below 0.75).
+  _adapt(real) {
+    if (this.renderPaused || this.timeScale === 0) { this._slow = 0; return; }
+    this._slow = real > 0.026 ? (this._slow || 0) + 1 : Math.max(0, (this._slow || 0) - 2);
+    if (this._slow > 45 && this._pr > 0.75) {
+      this._pr = Math.max(0.75, this._pr - 0.25);
+      this._slow = 0;
+      this.renderer.setPixelRatio(this._pr);
+      this.renderer.setSize(Math.max(1, this.canvas.clientWidth), Math.max(1, this.canvas.clientHeight), false);
+    }
+  }
+
   start() {
     if (this._running) return;
     this._running = true;
@@ -82,6 +95,7 @@ export class Engine {
       for (const fn of this.updaters) fn(dt, real);
       this.updateCamera();
       if (!this.renderPaused) this.renderer.render(this.scene, this.camera);
+      this._adapt(real);
     };
     requestAnimationFrame(loop);
   }

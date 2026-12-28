@@ -6,12 +6,12 @@ import { CONFIG } from '../config.js';
 
 const cache = {};
 const geo = (key, make) => (cache[key] ||= make());
-const sphere = () => geo('sphere', () => new THREE.SphereGeometry(1, 28, 20));
-const cyl = () => geo('cyl', () => new THREE.CylinderGeometry(1, 1, 1, 28));
-const cone = () => geo('cone', () => new THREE.ConeGeometry(1, 1, 28));
+const sphere = () => geo('sphere', () => new THREE.SphereGeometry(1, 18, 12));
+const cyl = () => geo('cyl', () => new THREE.CylinderGeometry(1, 1, 1, 18));
+const cone = () => geo('cone', () => new THREE.ConeGeometry(1, 1, 18));
 const box = () => geo('box', () => new THREE.BoxGeometry(1, 1, 1));
-const torus = (R, r) => geo(`t${R}_${r}`, () => new THREE.TorusGeometry(R, r, 14, 36));
-const frustum = (rt, rb, h) => geo(`f${rt}_${rb}_${h}`, () => new THREE.CylinderGeometry(rt, rb, h, 28));
+const torus = (R, r) => geo(`t${R}_${r}`, () => new THREE.TorusGeometry(R, r, 10, 24));
+const frustum = (rt, rb, h) => geo(`f${rt}_${rb}_${h}`, () => new THREE.CylinderGeometry(rt, rb, h, 18));
 
 const mat = (color, roughness = 0.45, metalness = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -21,8 +21,8 @@ function part(geometry, material, { p = [0, 0, 0], s = [1, 1, 1], r = [0, 0, 0] 
   m.position.set(...p);
   m.scale.set(...s);
   m.rotation.set(...r);
-  m.castShadow = true;
-  m.receiveShadow = true;
+  m.castShadow = false;   // goods don't cast/receive shadows (big speed-up with many goods on the belt)
+  m.receiveShadow = false;
   return m;
 }
 
