@@ -13,6 +13,7 @@ const defaults = () => ({
   settings: { sound: true, vibration: true },
   stats: { matches: 0, levelsCleared: 0 },
   packs: { unlocked: [], progress: {} },
+  modes: { dailyDay: '', bestTime: 0 },
 });
 
 function merge(base, src) {

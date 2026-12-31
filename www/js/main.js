@@ -4,7 +4,7 @@ import { buildWorld } from './engine/World.js';
 import { Particles } from './engine/Particles.js';
 import { Feedback } from './engine/Feedback.js';
 import { Game } from './game/Game.js';
-import { Storage } from './game/Storage.js';
+import { Storage, today } from './game/Storage.js';
 import * as R from './game/Rewards.js';
 import { UI } from './ui/UI.js';
 import { Ads } from './game/Ads.js';
@@ -29,8 +29,38 @@ function boot() {
       Storage.data.stats.matches++;
       R.missionProgress('matches', 1);
     },
+    onTime: (sec) => ui.setTimer(sec),
+    onTimeEnd: ({ matches, score, reason }) => {
+      const d = Storage.data;
+      const earned = Math.min(200, matches * 4);
+      const best = matches > d.modes.bestTime;
+      if (best) d.modes.bestTime = matches;
+      d.coins += earned;
+      Storage.save();
+      ui.setCoins(d.coins);
+      Feedback.vibrate([30, 60, 30]);
+      ui.showWin({ level: 0, score: matches, earned, stars: 0, title: 'Time Attack',
+        sub: (best ? 'New best! ' : 'Best: ' + d.modes.bestTime + '. ') + reason, scoreLabel: 'Matches', nextLabel: 'Play Again' });
+    },
     onWin: ({ score, stars, level }) => {
       const d = Storage.data;
+      if (game.mode === 'relax') {
+        d.coins += 15; Storage.save(); ui.setCoins(d.coins);
+        Feedback.play('win');
+        ui.showWin({ level, score, earned: 15, stars: 0, title: 'Relax Clear!', scoreLabel: 'Score', nextLabel: 'Play Again' });
+        return;
+      }
+      if (game.mode === 'daily') {
+        const first = d.modes.dailyDay !== today();
+        const earned = first ? 150 : 20;
+        d.coins += earned;
+        if (first) { d.modes.dailyDay = today(); for (const k of ['undo', 'shuffle', 'hint']) d.powerups[k]++; }
+        Storage.save(); ui.setCoins(d.coins); ui.setPowerups();
+        Feedback.play('win'); Feedback.vibrate([30, 60, 30, 60, 50]);
+        ui.showWin({ level, score, earned, stars: 0, title: 'Challenge Clear!',
+          sub: first ? 'Bonus: +1 of every power-up!' : 'Already claimed today. Come back tomorrow!', nextLabel: 'Play Again' });
+        return;
+      }
       const earned = CONFIG.COINS_PER_LEVEL + 10 * stars;
       d.coins += earned;
       d.level = Math.max(d.level, level + 1);
@@ -48,7 +78,8 @@ function boot() {
     onLose: ({ score, level }) => {
       Feedback.play('lose');
       Feedback.vibrate(200);
-      ui.showLose({ level, score, canRevive: game.canRevive });
+      const lbl = game.mode === 'daily' ? 'Challenge' : game.mode === 'relax' ? 'Relax' : 'Level';
+      ui.showLose({ level: game.mode === 'normal' ? level : '', score, canRevive: game.canRevive, label: lbl });
     },
   });
 
@@ -56,15 +87,28 @@ function boot() {
   ui.setLevel(save.level);
   ui.showHome(save.level);
 
-  const startLevel = (level) => {
-    ui.setLevel(level);
+  const startLevel = (level, mode = 'normal') => {
+    if (mode === 'normal') { ui.setModeLabel('LEVEL', level); } 
+    else ui.setModeLabel(mode === 'time' ? 'TIME ATTACK' : mode === 'daily' ? 'CHALLENGE' : 'RELAX');
     ui.showHud();
-    game.loadLevel(level, { interactive: true });
+    game.loadLevel(level, { interactive: true, mode });
+  };
+  // Daily challenge: a harder level that changes every day (same for everyone)
+  const dailyLevel = () => {
+    const days = Math.floor(Date.now() / 86400000);
+    return 25 + (days % 40);
+  };
+  const playMode = (mode) => {
+    if (mode === 'daily') return startLevel(dailyLevel(), 'daily');
+    const lv = Math.max(1, Storage.data.level);
+    return startLevel(mode === 'time' ? Math.min(lv, 30) : lv, mode);
   };
 
   const goHome = () => {
     ui.hideAllOverlays();
     game.engine.timeScale = 1;
+    ui.setTimer(-1);
+    ui.setModeLabel('LEVEL', Storage.data.level);
     game.loadLevel(Storage.data.level, { interactive: false });
     ui.showHome(Storage.data.level);
   };
@@ -72,6 +116,9 @@ function boot() {
   ui.on({
     play: () => startLevel(Storage.data.level),
     playLevel: (n) => startLevel(n),
+    modeTime: () => playMode('time'),
+    modeDaily: () => playMode('daily'),
+    modeRelax: () => playMode('relax'),
     pause: () => { game.pause(); ui.showPause(); },
     resume: () => { ui.hidePause(); game.resume(); },
     revive: async () => {
@@ -82,7 +129,10 @@ function boot() {
     },
     restart: () => { ui.hideAllOverlays(); ui.showHud(); game.restart(); },
     home: goHome,
-    next: async () => { await Ads.maybeInterstitial(game.level); startLevel(game.level + 1); },
+    next: async () => {
+      if (game.mode !== 'normal') { ui.hideAllOverlays(); ui.showHud(); game.restart(); return; }
+      await Ads.maybeInterstitial(game.level); startLevel(game.level + 1);
+    },
     powerup: (kind) => {
       if (game.state !== 'playing') return;
       if (Storage.data.powerups[kind] <= 0) {

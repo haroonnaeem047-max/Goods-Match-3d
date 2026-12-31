@@ -1,7 +1,8 @@
-import { Storage } from '../game/Storage.js';
+import { Storage, today } from '../game/Storage.js';
 import * as R from '../game/Rewards.js';
 import { Feedback } from '../engine/Feedback.js';
 import * as Packs from '../game/Packs.js';
+import { Ads } from '../game/Ads.js';
 import { GOODS } from '../engine/GoodsFactory.js';
 
 // Handles every on-screen menu / HUD element (plain HTML on top of the 3D canvas).
@@ -25,6 +26,9 @@ export class UI {
     const bind = (id, fn) => $(id).addEventListener('click', () => { Feedback.play('click'); call(fn); });
 
     bind('btn-play', 'play');
+    bind('btn-mode-time', 'modeTime');
+    bind('btn-mode-daily', 'modeDaily');
+    bind('btn-mode-relax', 'modeRelax');
     bind('btn-pause', 'pause');
     bind('btn-resume', 'resume');
     bind('btn-hud-restart', 'restart');
@@ -54,6 +58,8 @@ export class UI {
 
     $('btn-daily-claim').addEventListener('click', () => this._claimDaily());
     $('btn-spin').addEventListener('click', () => this._spin());
+    $('btn-spin-ad').addEventListener('click', () => this._spinAd());
+    setInterval(() => this._tickTimers(), 1000);
     $('tg-sound').addEventListener('click', () => this._toggle('sound'));
     $('tg-vibration').addEventListener('click', () => this._toggle('vibration'));
   }
@@ -101,6 +107,7 @@ export class UI {
     $('dot-daily').classList.toggle('on', R.dailyStatus().canClaim);
     $('dot-spin').classList.toggle('on', R.canFreeSpin());
     $('dot-missions').classList.toggle('on', R.hasMissionToClaim());
+    $('dot-challenge').classList.toggle('on', Storage.data.modes.dailyDay !== today());
     this.setCoins(Storage.data.coins);
   }
 
@@ -118,8 +125,14 @@ export class UI {
     MODALS.forEach((m) => this._hide(m));
   }
 
-  showWin({ level, score, earned, stars }) {
-    $('win-level').textContent = level;
+  // opts.title / opts.sub / opts.scoreLabel / opts.nextLabel customise the panel for game modes
+  showWin({ level, score, earned, stars, title = null, sub = '', scoreLabel = 'Score', nextLabel = 'Next Level' }) {
+    const t = $('win-title');
+    if (title) t.textContent = title; else t.innerHTML = 'Level <span id="win-level">' + level + '</span> Clear!';
+    const subEl = $('win-sub'); subEl.textContent = sub; subEl.hidden = !sub;
+    $('win-score-label').textContent = scoreLabel;
+    $('btn-next').textContent = nextLabel;
+    this.screens.win.querySelector('.stars').style.display = stars ? '' : 'none';
     $('win-score').textContent = score;
     $('win-coins').textContent = '+' + earned;
     const els = this.screens.win.querySelectorAll('.star');
@@ -130,8 +143,9 @@ export class UI {
     this._show('win');
   }
 
-  showLose({ level, score, canRevive = false }) {
+  showLose({ level, score, canRevive = false, label = 'Level' }) {
     $('btn-revive').classList.toggle('hidden', !canRevive);
+    $('lose-level-label').textContent = label;
     $('lose-level').textContent = level;
     $('lose-score').textContent = score;
     this._show('lose');
@@ -162,6 +176,15 @@ export class UI {
     els.forEach((e) => { const p = e.parentElement; p.classList.remove('coin-bump'); void p.offsetWidth; p.classList.add('coin-bump'); });
   }
   setLevel(n) { $('hud-level').textContent = n; }
+  // HUD badge: "LEVEL 5" normally, or a mode name ("TIME ATTACK") with no number
+  setModeLabel(label, num = '') { $('hud-label').textContent = label; $('hud-level').textContent = num; }
+  setTimer(sec) {
+    const w = $('hud-timer-wrap');
+    w.classList.toggle('hidden', sec < 0);
+    if (sec < 0) return;
+    $('hud-timer').textContent = Math.ceil(sec);
+    w.classList.toggle('low', sec <= 10);
+  }
   setPowerups() {
     for (const k of ['undo', 'shuffle', 'hint']) {
       const n = Storage.data.powerups[k];
@@ -188,7 +211,7 @@ export class UI {
     });
     const btn = $('btn-daily-claim');
     btn.disabled = !s.canClaim;
-    btn.textContent = s.canClaim ? 'Claim' : 'Come back tomorrow';
+    btn.textContent = s.canClaim ? 'Claim' : 'Next reward in ' + R.fmtTime(s.wait);
     this._show('daily');
   }
 
@@ -225,19 +248,58 @@ export class UI {
   }
 
   openSpin() {
-    const free = R.canFreeSpin();
-    $('btn-spin').disabled = !free;
-    $('btn-spin').textContent = free ? 'SPIN' : 'Come back tomorrow';
-    $('spin-result').textContent = free ? '1 free spin every day!' : 'You already used today\'s spin.';
+    this._spinButtons();
+    $('spin-result').textContent = R.canFreeSpin() ? '1 free spin every 24 hours!' : 'Free spin used. Watch an ad to spin again!';
     this._show('spin');
   }
 
-  _spin() {
+  _spinButtons() {
+    const free = R.canFreeSpin();
+    const b = $('btn-spin');
+    b.disabled = !free || this.spinning;
+    b.textContent = free ? 'SPIN' : 'Free spin in ' + R.fmtTime(R.spinWait());
+    $('btn-spin-ad').classList.toggle('hidden', free);
+    $('btn-spin-ad').disabled = this.spinning;
+  }
+
+  // Once a second: refresh countdown texts of open menus
+  _tickTimers() {
+    const open = (n) => this.screens[n] && !this.screens[n].classList.contains('hidden');
+    if (open('spin') && !this.spinning) {
+      const was = $('btn-spin-ad').classList.contains('hidden');
+      this._spinButtons();
+      if (was !== R.canFreeSpin()) $('spin-result').textContent = R.canFreeSpin() ? 'Your free spin is ready!' : $('spin-result').textContent;
+    }
+    if (open('daily')) {
+      const s = R.dailyStatus();
+      const btn = $('btn-daily-claim');
+      btn.disabled = !s.canClaim;
+      btn.textContent = s.canClaim ? 'Claim' : 'Next reward in ' + R.fmtTime(s.wait);
+    }
+    if (open('missions')) $('missions-timer').textContent = 'New missions in ' + R.fmtTime(R.missionsWait());
+    if (open('home')) this.refreshHome();
+  }
+
+  async _spinAd() {
     if (this.spinning) return;
-    const idx = R.spinWheel();
+    const btn = $('btn-spin-ad');
+    btn.disabled = true;
+    const ok = await Ads.showRewarded();
+    if (!ok) {
+      if (Ads.lastError && Ads.lastError !== 'closed-early') this.toast('Ad not available right now. Try again later');
+      btn.disabled = false;
+      return;
+    }
+    this._spin(true);
+  }
+
+  _spin(viaAd = false) {
+    if (this.spinning) return;
+    const idx = R.spinWheel(viaAd === true);
     if (idx < 0) return;
     this.spinning = true;
     $('btn-spin').disabled = true;
+    $('btn-spin-ad').disabled = true;
     const n = R.WHEEL.length, seg = 360 / n;
     const jitter = (Math.random() - 0.5) * seg * 0.7;
     const target = 360 * 5 - (idx * seg + seg / 2) + jitter;
@@ -254,7 +316,7 @@ export class UI {
       Feedback.play(reward.coins ? 'coin' : 'powerup');
       Feedback.vibrate([20, 40, 30]);
       $('spin-result').textContent = 'You won ' + R.describe(reward) + '!';
-      $('btn-spin').textContent = 'Come back tomorrow';
+      this._spinButtons();
       this.setCoins(Storage.data.coins);
       this.refreshHome();
     };
@@ -273,15 +335,23 @@ export class UI {
         <div class="bar"><i style="width:${Math.min(100, Math.round((m.progress / m.target) * 100))}%"></i></div></div>`;
       const b = document.createElement('button');
       b.className = 'mini';
-      b.textContent = m.claimed ? 'Done' : 'Claim';
-      b.disabled = m.claimed || !done;
-      b.addEventListener('click', () => {
+      b.textContent = m.claimed ? 'Done' : (m.id === 'ad' && !done ? '▶ Watch' : 'Claim');
+      b.disabled = m.claimed || (!done && m.id !== 'ad');
+      b.addEventListener('click', async () => {
+        if (m.id === 'ad' && !done) {
+          b.disabled = true;
+          const ok = await Ads.showRewarded();
+          if (!ok && Ads.lastError && Ads.lastError !== 'closed-early') this.toast('Ad not available right now. Try again later');
+          this.openMissions();
+          return;
+        }
         const rw = R.claimMission(i);
         if (rw) { Feedback.play('coin'); this.toast('You got ' + R.describe(rw) + '!'); this.setCoins(Storage.data.coins); this.openMissions(); }
       });
       row.appendChild(b);
       list.appendChild(row);
     });
+    $('missions-timer').textContent = 'New missions in ' + R.fmtTime(R.missionsWait());
     this._show('missions');
   }
 
@@ -309,7 +379,27 @@ export class UI {
           this.toast('Not enough coins');
         }
       });
-      row.appendChild(b);
+      const ad = document.createElement('button');
+      ad.className = 'mini';
+      ad.textContent = '▶ Ad x1';
+      ad.addEventListener('click', async () => {
+        ad.disabled = true;
+        const ok = await Ads.showRewarded();
+        if (!ok) {
+          if (Ads.lastError && Ads.lastError !== 'closed-early') this.toast('Ad not available right now. Try again later');
+          ad.disabled = false;
+          return;
+        }
+        R.buyWithAd(it.id);
+        Feedback.play('powerup');
+        this.toast(it.name.replace(/ x\d+/, '') + ' x1 added!');
+        this.setPowerups();
+        this.openShop();
+      });
+      const box = document.createElement('div');
+      box.style.cssText = 'display:flex;gap:6px;flex-direction:column';
+      box.append(b, ad);
+      row.appendChild(box);
       list.appendChild(row);
     });
     this._show('shop');
@@ -337,6 +427,7 @@ export class UI {
         b.addEventListener('click', async () => {
           b.disabled = true;
           const r = await Packs.watchAd(p.id);
+          if (!r.ok && Ads.lastError && Ads.lastError !== 'closed-early') this.toast('Ad not available right now. Try again later');
           if (r.ok) {
             Feedback.play('powerup');
             if (r.unlocked) this.toast(p.name + ' unlocked! 🎉');

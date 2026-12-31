@@ -18,11 +18,12 @@
         <button id="btn-pause" class="icon-btn" aria-label="Pause">
           <svg viewBox="0 0 24 24" width="22" height="22"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="#fff"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="#fff"/></svg>
         </button>
-        <div class="level-badge">LEVEL <span id="hud-level">1</span></div>
+        <div class="level-badge"><span id="hud-label">LEVEL</span> <span id="hud-level">1</span></div>
         <div class="coin-pill"><span class="coin"></span><span id="hud-coins">0</span></div>
       </div>
       <div class="hud-stats">
         <div class="stat">SCORE <b id="hud-score">0</b></div>
+        <div class="stat timer hidden" id="hud-timer-wrap">⏱ <b id="hud-timer">90</b>s</div>
         <span id="hud-remaining" hidden>0</span>
       </div>
       <div class="hud-bottom">
@@ -59,6 +60,11 @@
         <button id="btn-open-missions" class="tile"><span class="tile-ico">📋</span><span class="tile-name">Missions</span><i class="dot" id="dot-missions"></i></button>
       </div>
       <div class="home-bottom">
+        <div class="mode-row">
+          <button id="btn-mode-time" class="mode-btn"><span>⏱</span><b>Time</b></button>
+          <button id="btn-mode-daily" class="mode-btn"><span>🔥</span><b>Challenge</b><i class="dot" id="dot-challenge"></i></button>
+          <button id="btn-mode-relax" class="mode-btn"><span>🌿</span><b>Relax</b></button>
+        </div>
         <button id="btn-play" class="btn btn-green btn-xl">PLAY<small>Level <span id="home-level">1</span></small></button>
       </div>
       <nav class="navbar">
@@ -81,9 +87,10 @@
     <!-- Win -->
     <section id="screen-win" class="screen modal hidden">
       <div class="panel">
-        <h2>Level <span id="win-level">1</span> Clear!</h2>
+        <h2 id="win-title">Level <span id="win-level">1</span> Clear!</h2>
         <div class="stars"><i class="star">★</i><i class="star big">★</i><i class="star">★</i></div>
-        <div class="result-row"><span>Score</span><b id="win-score">0</b></div>
+        <p class="sub" id="win-sub" hidden></p>
+        <div class="result-row"><span id="win-score-label">Score</span><b id="win-score">0</b></div>
         <div class="result-row"><span>Coins</span><b><span class="coin"></span> <span id="win-coins">+0</span></b></div>
         <button id="btn-next" class="btn btn-green">Next Level</button>
         <button id="btn-win-home" class="btn btn-blue">Home</button>
@@ -94,7 +101,7 @@
     <section id="screen-lose" class="screen modal hidden">
       <div class="panel">
         <h2 class="lose">Tray Full!</h2>
-        <p class="sub">Level <span id="lose-level">1</span> · Score <span id="lose-score">0</span></p>
+        <p class="sub"><span id="lose-level-label">Level</span> <span id="lose-level">1</span> · Score <span id="lose-score">0</span></p>
         <button id="btn-revive" class="btn btn-green">▶ Ad: Continue</button>
         <button id="btn-retry" class="btn btn-orange">Try Again</button>
         <button id="btn-lose-home" class="btn btn-blue">Home</button>
@@ -123,6 +130,7 @@
         </div>
         <p class="sub" id="spin-result">1 free spin every day!</p>
         <button id="btn-spin" class="btn btn-green">SPIN</button>
+        <button id="btn-spin-ad" class="btn btn-orange hidden">▶ Watch Ad: Spin again</button>
       </div>
     </section>
 
@@ -131,6 +139,7 @@
       <div class="panel wide">
         <button class="close-x" data-close="missions" aria-label="Close">✕</button>
         <h2>Daily Missions</h2>
+        <p class="sub" id="missions-timer"></p>
         <div id="missions-list" class="list"></div>
       </div>
     </section>

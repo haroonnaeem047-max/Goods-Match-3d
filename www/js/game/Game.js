@@ -44,6 +44,11 @@ export class Game {
     this.attract = false; // decorative (home screen) mode
     this.history = []; // goods picked, newest last (for Undo)
     this.maxTray = 0; // fullest the tray got this level (for stars)
+    this.mode = 'normal'; // normal | time | relax | daily
+    this.modeOpts = {};
+    this.timeLeft = 0;
+    this.timeMatches = 0;
+    this._wave = 0;
 
     engine.onUpdate((dt) => this.update(dt));
     this._bindInput(engine.canvas);
@@ -51,18 +56,23 @@ export class Game {
 
   // ---------- Level lifecycle ----------
 
-  loadLevel(level, { interactive = true } = {}) {
+  loadLevel(level, { interactive = true, mode = 'normal' } = {}) {
     this.clearLevel();
+    this.mode = interactive ? mode : 'normal';
+    this.modeOpts = { mode };
     this.level = level;
+    this.timeLeft = this.mode === 'time' ? 90 : 0;
+    this.timeMatches = 0;
+    this._wave = 0;
     this.score = 0;
     this.attract = !interactive;
     this.world.setTheme(level);
     this.history = [];
     this.maxTray = 0;
-    this.canRevive = true;
+    this.canRevive = this.mode !== 'time';
     const data = generateLevel(level, availableGoods());
     this.queue = data.sequence.slice();
-    this.speed = data.speed;
+    this.speed = data.speed * (this.mode === 'time' ? 1.12 : this.mode === 'relax' ? 0.72 : 1);
     this.interval = data.interval;
     this.slots = data.slots;
     this.spawnCd = 0;
@@ -79,6 +89,7 @@ export class Game {
     this.state = interactive ? 'playing' : 'idle';
     this.world.conveyor.update(0, 0);
     this._emitRemaining();
+    if (this.events.onTime) this.events.onTime(this.mode === 'time' ? this.timeLeft : -1);
     if (this.events.onScore) this.events.onScore(0);
   }
 
@@ -119,7 +130,7 @@ export class Game {
   }
 
   restart() {
-    this.loadLevel(this.level, { interactive: true });
+    this.loadLevel(this.level, { interactive: true, mode: this.mode });
   }
 
   pause() {
@@ -166,6 +177,10 @@ export class Game {
   pick(item) {
     item.state = 'flying';
     this.beltItems.splice(this.beltItems.indexOf(item), 1);
+    // Goods ahead of the picked one slip back to close the hole (frees room again)
+    for (const o of this.beltItems) {
+      if (o.state === 'belt' && o.lane === item.lane && o.s > item.s) o.back = (o.back || 0) + LANES[o.lane].spacing;
+    }
     this.trayGroup.add(item.root);
 
     // Keep identical goods next to each other in the tray
@@ -257,6 +272,7 @@ export class Game {
         }
         this.busy--;
         this.score += CONFIG.POINTS_PER_MATCH;
+        this.timeMatches++;
         if (this.events.onScore) this.events.onScore(this.score);
         Feedback.vibrate([15, 30, 25]);
         Feedback.play('match');
@@ -269,7 +285,7 @@ export class Game {
   _evaluate() {
     if (this.state !== 'playing') return;
     const flying = this.tray.some((i) => i.state === 'flying');
-    if (this.queue.length === 0 && this.beltItems.length === 0 && this.tray.length === 0 && this.busy === 0) {
+    if (this.mode !== 'time' && this.queue.length === 0 && this.beltItems.length === 0 && this.tray.length === 0 && this.busy === 0) {
       this._win();
     } else if (this.tray.length >= this.slots && !flying) {
       this._lose();
@@ -290,11 +306,21 @@ export class Game {
     tween({ duration: 0.01, delay: 0.9, onComplete: () => this.events.onWin && this.events.onWin({ score: this.score, level: this.level, stars: this.stars() }) });
   }
 
+  // Time Attack run is over (time up, tray full or a good was missed)
+  _endTime(reason) {
+    if (this.state !== 'playing') return;
+    this.state = 'won';
+    for (const it of this.beltItems) it.state = it.state === 'belt' ? 'leaving' : it.state;
+    Feedback.play('win');
+    tween({ duration: 0.01, delay: 0.7, onComplete: () => this.events.onTimeEnd && this.events.onTimeEnd({ matches: this.timeMatches, score: this.score, reason }) });
+  }
+
   stars() {
     return this.maxTray <= 5 ? 3 : this.maxTray === 6 ? 2 : 1;
   }
 
   _lose() {
+    if (this.mode === 'time') return this._endTime('Tray full');
     this.state = 'lost';
     // Tray wobble to show it is full
     for (const it of this.tray) {
@@ -306,6 +332,7 @@ export class Game {
 
   // A good completed a whole lap: everything on the belt rolls away, level failed
   _missLose() {
+    if (this.mode === 'time') return this._endTime('Missed a good');
     this.state = 'lost';
     Feedback.play('error');
     Feedback.vibrate([40, 40, 40]);
@@ -395,6 +422,20 @@ export class Game {
     this.beltItems.push(item);
   }
 
+  // Goods that have a gap behind them glide backwards along the belt
+  _slideBack(dt) {
+    const list = this.beltItems.filter((i) => i.state === 'belt' && i.back > 0).sort((a, b) => a.s - b.s);
+    for (const it of list) {
+      let behind = -Infinity;
+      for (const o of this.beltItems) if (o !== it && o.lane === it.lane && o.state === 'belt' && o.s < it.s) behind = Math.max(behind, o.s);
+      const room = it.s - (behind + LANES[it.lane].spacing * 0.95);
+      const d = Math.min(it.back, 3.2 * dt, Math.max(0, room));
+      it.s -= d;
+      it.back -= d;
+      if (room <= 0.001) it.back = 0;
+    }
+  }
+
   // ---------- Per-frame ----------
 
   update(dt) {
@@ -408,8 +449,22 @@ export class Game {
       this.beltOffset[1] += adv * LANES[1].speed;
       this.world.conveyor.update(this.beltOffset[0], this.beltOffset[1]);
       for (const it of this.beltItems) it.s += adv * LANES[it.lane].speed;
+      this._slideBack(dt);
       // A good that makes a full lap without being picked is lost: level failed
-      if (this.state === 'playing' && this.beltItems.some((it) => it.state === 'belt' && it.s >= LANES[it.lane].P)) this._missLose();
+      if (this.mode === 'relax') {
+        // relax mode: a good that completes a lap simply keeps riding round
+        for (const it of this.beltItems) if (it.state === 'belt' && it.s >= LANES[it.lane].P) it.s -= LANES[it.lane].P;
+      } else if (this.state === 'playing' && this.beltItems.some((it) => it.state === 'belt' && it.s >= LANES[it.lane].P)) this._missLose();
+      if (this.mode === 'time' && this.state === 'playing') {
+        if (this.queue.length < 9) {
+          const w = generateLevel(Math.min(this.level, 30) + 3 + (this._wave++ % 12), availableGoods());
+          this.queue.push(...w.sequence);
+        }
+        const before = Math.ceil(this.timeLeft);
+        this.timeLeft = Math.max(0, this.timeLeft - dt);
+        if (Math.ceil(this.timeLeft) !== before && this.events.onTime) this.events.onTime(this.timeLeft);
+        if (this.timeLeft <= 0) this._endTime('Time up');
+      }
       if (!frozen) this.spawnCd -= dt;
       if (this.spawnCd <= 0) this._trySpawn();
     }
